@@ -1,0 +1,60 @@
+from contextlib import asynccontextmanager
+
+import psycopg
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from qdrant_client import QdrantClient
+
+from app.core.config import get_settings
+
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+
+
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health", tags=["health"])
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "api"}
+
+
+@app.get("/api/health/dependencies", tags=["health"])
+def dependency_health() -> dict[str, object]:
+    dependencies: dict[str, str] = {}
+
+    try:
+        database_url = settings.database_url.replace(
+            "postgresql+psycopg://", "postgresql://", 1
+        )
+        with psycopg.connect(database_url, connect_timeout=3) as connection:
+            connection.execute("SELECT 1")
+        dependencies["postgres"] = "ok"
+    except Exception as error:
+        dependencies["postgres"] = f"unavailable: {type(error).__name__}"
+
+    try:
+        client = QdrantClient(
+            url=settings.qdrant_url,
+            api_key=settings.qdrant_api_key,
+            timeout=3,
+        )
+        client.get_collections()
+        dependencies["qdrant"] = "ok"
+    except Exception as error:
+        dependencies["qdrant"] = f"unavailable: {type(error).__name__}"
+
+    healthy = all(value == "ok" for value in dependencies.values())
+    return {"status": "ok" if healthy else "degraded", "dependencies": dependencies}
+
