@@ -9,6 +9,7 @@ import logging
 from app.core.config import get_settings
 from app.api.auth import router as auth_router
 from app.api.workspaces import router as workspace_router
+from app.api.documents import router as document_router
 from app.database.connection import init_db
 
 settings = get_settings()
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(workspace_router)
+app.include_router(document_router)
 
 
 @app.get("/api/health", tags=["health"])

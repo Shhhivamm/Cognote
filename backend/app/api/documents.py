@@ -1,0 +1,150 @@
+# HTTP endpoints for workspace-scoped document upload and text extraction.
+
+import hashlib
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.api.dependencies import DbSession, get_current_user
+from app.core.config import get_settings
+from app.database.models import Document, DocumentPage, User, Workspace
+from app.schemas.document import DocumentDetailResponse, DocumentResponse
+from app.services.document_loader import extract_pages, validate_upload
+
+router = APIRouter(tags=["documents"])
+settings = get_settings()
+
+
+def find_owned_workspace(workspace_id: uuid.UUID, user: User, db: DbSession) -> Workspace:
+    # Scope every document operation to a workspace owned by the current user.
+    workspace = db.scalar(
+        select(Workspace).where(Workspace.id == workspace_id, Workspace.user_id == user.id)
+    )
+    if workspace is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+    return workspace
+
+
+def find_owned_document(document_id: uuid.UUID, user: User, db: DbSession) -> Document:
+    # Scope document lookup through the authenticated user's ownership fields.
+    document = db.scalar(
+        select(Document).where(Document.id == document_id, Document.user_id == user.id)
+    )
+    if document is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    return document
+
+
+@router.post(
+    "/api/workspaces/{workspace_id}/documents",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_document(
+    workspace_id: uuid.UUID,
+    db: DbSession,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> Document:
+    # Validate workspace ownership before accepting or storing the upload.
+    find_owned_workspace(workspace_id, current_user, db)
+    file_bytes = await file.read()
+    extension = validate_upload(file, len(file_bytes), settings.max_upload_size_mb)
+    file_hash = hashlib.sha256(file_bytes).hexdigest()
+    duplicate = db.scalar(
+        select(Document).where(Document.workspace_id == workspace_id, Document.sha256 == file_hash)
+    )
+    if duplicate is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This document is already uploaded")
+
+    upload_directory = Path(settings.upload_directory) / str(current_user.id) / str(workspace_id)
+    upload_directory.mkdir(parents=True, exist_ok=True)
+    stored_filename = f"{uuid.uuid4()}{extension}"
+    stored_path = upload_directory / stored_filename
+    stored_path.write_bytes(file_bytes)
+
+    document = Document(
+        user_id=current_user.id,
+        workspace_id=workspace_id,
+        original_filename=Path(file.filename or stored_filename).name,
+        stored_filename=stored_filename,
+        mime_type=file.content_type or "application/octet-stream",
+        size_bytes=len(file_bytes),
+        sha256=file_hash,
+        status="processing",
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+
+    try:
+        # Extract text before marking the document as indexed-ready for later phases.
+        page_texts = extract_pages(document.original_filename, file_bytes, extension)
+        for page_number, page_text in enumerate(page_texts, start=1):
+            if page_text:
+                db.add(DocumentPage(document_id=document.id, page_number=page_number, text=page_text))
+        document.page_count = len(page_texts)
+        document.status = "extracted"
+        db.commit()
+        db.refresh(document)
+    except Exception as error:
+        # Preserve the failed record and expose a safe, actionable error to the user.
+        document.status = "failed"
+        document.error_message = str(error)[:1000]
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=document.error_message)
+    return document
+
+
+@router.get("/api/workspaces/{workspace_id}/documents", response_model=list[DocumentResponse])
+def list_documents(
+    workspace_id: uuid.UUID,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+) -> list[Document]:
+    # List only documents in a workspace owned by the current user.
+    find_owned_workspace(workspace_id, current_user, db)
+    return list(
+        db.scalars(
+            select(Document)
+            .where(Document.workspace_id == workspace_id, Document.user_id == current_user.id)
+            .order_by(Document.created_at.desc())
+        )
+    )
+
+
+@router.get("/api/documents/{document_id}", response_model=DocumentDetailResponse)
+def get_document(
+    document_id: uuid.UUID,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+) -> DocumentDetailResponse:
+    # Return extracted pages only for a document owned by the current user.
+    document = find_owned_document(document_id, current_user, db)
+    pages = list(
+        db.scalars(
+            select(DocumentPage)
+            .where(DocumentPage.document_id == document.id)
+            .order_by(DocumentPage.page_number)
+        )
+    )
+    document_data = DocumentResponse.model_validate(document).model_dump()
+    return DocumentDetailResponse(**document_data, pages=pages)
+
+
+@router.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: uuid.UUID,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+) -> None:
+    # Delete the database record and its securely stored original file.
+    document = find_owned_document(document_id, current_user, db)
+    stored_path = Path(settings.upload_directory) / str(current_user.id) / str(document.workspace_id) / document.stored_filename
+    db.delete(document)
+    db.commit()
+    if stored_path.exists():
+        stored_path.unlink()

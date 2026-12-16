@@ -90,5 +90,26 @@ Workspace endpoints require a bearer token:
 - `PUT /api/workspaces/{workspace_id}`
 - `DELETE /api/workspaces/{workspace_id}`
 
-Phase 4 will add document upload and text extraction after workspace management has been verified.
+Phase 4 adds document upload and text extraction after workspace management verification.
+
+## Phase 4: Document upload and text extraction
+
+Implemented:
+
+- Authenticated PDF, DOCX, and TXT uploads scoped to a workspace.
+- File extension, MIME type, empty-file, and maximum-size validation.
+- SHA-256 duplicate detection per workspace.
+- Secure per-user and per-workspace original-file storage.
+- Page-aware text extraction for PDFs and logical text extraction for DOCX/TXT.
+- Extraction status and safe error messages, including an OCR extension message for scanned PDFs.
+- Document list, detail, and delete endpoints.
+
+Document endpoints require a bearer token:
+
+- `POST /api/workspaces/{workspace_id}/documents`
+- `GET /api/workspaces/{workspace_id}/documents`
+- `GET /api/documents/{document_id}`
+- `DELETE /api/documents/{document_id}`
+
+Phase 5 will add chunking and Gemini embeddings after document processing has been verified.
 
