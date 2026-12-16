@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Initialize database tables while allowing health checks during DB downtime."""
     try:
         init_db()
     except Exception:
@@ -36,11 +37,13 @@ app.include_router(auth_router)
 
 @app.get("/api/health", tags=["health"])
 def health() -> dict[str, str]:
+    """Confirm that the FastAPI process is running."""
     return {"status": "ok", "service": "api"}
 
 
 @app.get("/api/health/dependencies", tags=["health"])
 def dependency_health() -> dict[str, object]:
+    """Check PostgreSQL and Qdrant independently and report degraded dependencies."""
     dependencies: dict[str, str] = {}
 
     try:
@@ -66,4 +69,6 @@ def dependency_health() -> dict[str, object]:
 
     healthy = all(value == "ok" for value in dependencies.values())
     return {"status": "ok" if healthy else "degraded", "dependencies": dependencies}
+
+"""FastAPI application entry point and infrastructure health endpoints."""
 

@@ -8,6 +8,7 @@ from app.database.connection import Base
 
 
 class User(Base):
+    """A registered student account and its securely stored password hash."""
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -17,4 +18,6 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+"""Database models for application-owned persistent data."""
 

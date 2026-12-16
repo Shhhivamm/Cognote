@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Application settings loaded from environment variables or `.env`."""
+
     app_name: str = "Chat With Your Notes API"
     app_env: str = "development"
     api_v1_prefix: str = "/api"
@@ -30,5 +32,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return one cached settings instance for consistent application configuration."""
     return Settings()
+
+"""Centralized environment-backed application configuration."""
 
