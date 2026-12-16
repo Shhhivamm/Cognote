@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import api from './services/api'
 
 function App() {
+  // This status verifies that the browser can reach the Phase 1 backend API.
   const [status, setStatus] = useState('Checking API…')
 
   useEffect(() => {
+    // Run the connectivity check once when the application first mounts.
     api.get('/health')
       .then(({ data }) => setStatus(`${data.service} is ${data.status}`))
       .catch(() => setStatus('API unavailable'))
   }, [])
 
   return (
+    // Temporary Phase 1 shell; later phases will replace this with application pages.
     <main className="min-h-screen bg-slate-950 px-6 py-16 text-slate-100">
       <div className="mx-auto max-w-3xl">
         <p className="mb-3 text-sm font-medium text-cyan-400">Chat With Your Notes</p>

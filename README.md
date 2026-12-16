@@ -22,6 +22,8 @@ Implemented:
    docker compose up -d
    ```
 
+   PostgreSQL is exposed on host port `5433` to avoid conflicts with an existing local PostgreSQL installation.
+
 3. Install backend dependencies and start FastAPI:
 
    ```powershell
@@ -48,5 +50,45 @@ Open <http://localhost:5173>. The backend API is available at <http://localhost:
 - `GET http://localhost:8000/api/health/dependencies` checks PostgreSQL and Qdrant connectivity.
 - Qdrant dashboard: <http://localhost:6333/dashboard>
 
-Phase 2 will begin only after Phase 1 infrastructure has been verified.
+## Phase 2: Database models and authentication
+
+Implemented:
+
+- SQLAlchemy database connection and session management.
+- `users` table with UUID identifiers, unique email addresses, timestamps, and password hashes.
+- Argon2 password hashing.
+- JWT access-token creation and validation using `.env` settings.
+- Registration, login, and current-user endpoints.
+- Bearer-token dependency for protecting future workspace and document endpoints.
+
+Authentication endpoints:
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me` (Bearer token required)
+
+To verify through Swagger, open <http://127.0.0.1:8000/docs>, register a user, copy the returned `access_token`, click **Authorize**, enter `Bearer <token>`, and call `/api/auth/me`.
+
+The API starts in degraded mode when PostgreSQL is unavailable, but registration and login require a working database connection. Before shared or production use, replace the development `JWT_SECRET_KEY` in `.env` with a strong secret.
+
+Phase 3 adds workspace management after Phase 2 verification.
+
+## Phase 3: Workspace management
+
+Implemented:
+
+- User-owned `workspaces` table with UUID identifiers.
+- Create, list, retrieve, update, and delete workspace endpoints.
+- Ownership filtering on every workspace query.
+- Request validation and `404 Not Found` responses for inaccessible workspaces.
+
+Workspace endpoints require a bearer token:
+
+- `POST /api/workspaces`
+- `GET /api/workspaces`
+- `GET /api/workspaces/{workspace_id}`
+- `PUT /api/workspaces/{workspace_id}`
+- `DELETE /api/workspaces/{workspace_id}`
+
+Phase 4 will add document upload and text extraction after workspace management has been verified.
 
