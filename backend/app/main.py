@@ -4,14 +4,22 @@ import psycopg
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from qdrant_client import QdrantClient
+import logging
 
 from app.core.config import get_settings
+from app.api.auth import router as auth_router
+from app.database.connection import init_db
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    try:
+        init_db()
+    except Exception:
+        logger.exception("Database initialization failed; API is starting in degraded mode")
     yield
 
 
@@ -23,6 +31,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth_router)
 
 
 @app.get("/api/health", tags=["health"])

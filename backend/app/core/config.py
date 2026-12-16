@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     app_name: str = "Chat With Your Notes API"
     app_env: str = "development"
     api_v1_prefix: str = "/api"
-    database_url: str = "postgresql+psycopg://note_ai:note_ai_password@localhost:5432/note_ai"
+    database_url: str = "postgresql+psycopg://note_ai:note_ai_password@localhost:5433/note_ai"
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str | None = None
     gemini_api_key: str | None = None
