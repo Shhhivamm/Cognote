@@ -17,7 +17,7 @@ def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     db: DbSession,
 ) -> User:
-    """Resolve the authenticated user from a bearer token or reject the request."""
+    # Resolve the authenticated user from a bearer token or reject the request.
     user_id = decode_access_token(credentials.credentials)
     if user_id is None:
         raise HTTPException(
@@ -35,5 +35,5 @@ def get_current_user(
         )
     return user
 
-"""Reusable FastAPI dependencies for database access and authentication."""
+# Reusable FastAPI dependencies for database access and authentication.
 
