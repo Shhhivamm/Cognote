@@ -5,3 +5,9 @@
 /* Global baseline styling shared by the application shell. */
 body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 
+.field { @apply w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-500; }
+.button { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50; }
+.icon-button { @apply inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 transition hover:border-cyan-500 hover:text-cyan-300; }
+.workspace-item { @apply flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-slate-800; }
+.workspace-item-active { @apply bg-slate-800 text-cyan-300; }
+

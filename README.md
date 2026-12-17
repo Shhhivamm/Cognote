@@ -128,3 +128,22 @@ Document details now include chunk text, token counts, and embeddings when avail
 
 Phase 6 will add Qdrant collection management and vector storage after chunking and embeddings have been verified.
 
+## Early UI integration for local testing
+
+The frontend now provides a lightweight browser workflow for the completed phases:
+
+- Register and log in without manually calling authentication endpoints.
+- Persist the JWT in browser storage.
+- Create and select workspaces without copying workspace IDs.
+- Upload PDF, DOCX, and TXT files.
+- View document extraction, chunk, and embedding statuses.
+
+Start it with:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. This is an early testing UI; the complete study dashboard and chat interface remain part of the later frontend integration phase.
+
