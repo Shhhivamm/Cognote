@@ -143,7 +143,28 @@ Semantic search endpoint:
 
 - `POST /api/workspaces/{workspace_id}/search`
 
-The RAG answer-generation pipeline remains Phase 7.
+Phase 7 adds the RAG answer-generation pipeline.
+
+## Phase 7: RAG chat and source citations
+
+Implemented:
+
+- User-owned conversations and persisted messages.
+- Workspace-scoped RAG chat endpoint.
+- Query embedding, top-five filtered Qdrant retrieval, and similarity thresholding.
+- Grounded Gemini Flash answer generation with anti-hallucination instructions.
+- Persisted document/page/chunk source citations for assistant messages.
+- Conversation listing, message history, and conversation deletion.
+- Explicit insufficient-context responses and provider failure handling.
+
+Chat endpoints:
+
+- `POST /api/workspaces/{workspace_id}/chat`
+- `GET /api/workspaces/{workspace_id}/conversations`
+- `GET /api/workspaces/conversations/{conversation_id}/messages`
+- `DELETE /api/workspaces/conversations/{conversation_id}`
+
+The configured chat model is `gemini-3.5-flash-lite`; it can be changed through `GEMINI_CHAT_MODEL`.
 
 ## Early UI integration for local testing
 
@@ -163,4 +184,28 @@ npm run dev
 ```
 
 Open <http://127.0.0.1:5173>. This is an early testing UI; the complete study dashboard and chat interface remain part of the later frontend integration phase.
+
+## Phase 8: Cognote frontend integration
+
+Implemented:
+
+- Cognote branding with the line “Your knowledge. Your AI.”
+- ChatGPT-style responsive chat layout.
+- Branded registration and login screens.
+- Persistent JWT session and automatic API authorization.
+- Workspace selector and conversation sidebar.
+- New conversation flow and persisted conversation history.
+- Markdown-rendered RAG answers with source citation chips.
+- Suggested study prompts and loading states.
+- Knowledge-base upload and document deletion panel.
+- Responsive mobile sidebar and chat composer.
+
+Start the frontend with:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>.
 

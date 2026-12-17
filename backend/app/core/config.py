@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     qdrant_api_key: str | None = None
     gemini_api_key: str | None = None
     gemini_embedding_model: str = "gemini-embedding-2"
-    gemini_chat_model: str = "gemini-2.5-flash"
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
     embedding_dimensions: int = 768
     jwt_secret_key: str = "change-this-development-secret"
     jwt_algorithm: str = "HS256"
