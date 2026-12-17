@@ -237,5 +237,27 @@ Request example:
 
 Supported `feature` values are `exam`, `summarize`, `explain`, `quiz`, and `important_topics`.
 
-Phase 10 will focus on automated test coverage, performance, error handling, and final documentation.
+Phase 10 covers automated test coverage, performance, error handling, and final documentation.
+
+## Phase 10: Verification and handoff
+
+Implemented:
+
+- Isolated pytest fixtures using SQLite and temporary upload storage.
+- Authentication and invalid-credential regression tests.
+- Workspace ownership-isolation tests.
+- Document extraction and duplicate-upload tests.
+- Chunking boundary tests.
+- RAG message persistence and citation tests with deterministic retrieval mocks.
+- Final local verification commands.
+
+Run the automated checks from the repository root:
+
+```powershell
+python -m pip install -r backend/requirements.txt
+pytest
+npm --prefix frontend run build
+```
+
+The automated tests do not consume Gemini quota or require live Qdrant/PostgreSQL services. Live integration verification remains available through the Cognote UI and Swagger.
 
