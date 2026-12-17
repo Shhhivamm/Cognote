@@ -17,6 +17,9 @@ class DocumentResponse(BaseModel):
     status: str
     error_message: str | None
     page_count: int
+    chunk_count: int
+    embedding_status: str
+    embedding_error: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -29,6 +32,18 @@ class DocumentPageResponse(BaseModel):
     text: str
 
 
+class DocumentChunkResponse(BaseModel):
+    # Retrieval chunk metadata and text for inspection before Qdrant indexing.
+    model_config = ConfigDict(from_attributes=True)
+
+    page_number: int
+    chunk_index: int
+    text: str
+    token_count: int
+    embedding: list[float] | None
+
+
 class DocumentDetailResponse(DocumentResponse):
-    # Full document metadata and extracted pages.
+    # Full document metadata, extracted pages, and generated chunk embeddings.
     pages: list[DocumentPageResponse]
+    chunks: list[DocumentChunkResponse]

@@ -111,5 +111,20 @@ Document endpoints require a bearer token:
 - `GET /api/documents/{document_id}`
 - `DELETE /api/documents/{document_id}`
 
-Phase 5 will add chunking and Gemini embeddings after document processing has been verified.
+## Phase 5: Chunking and Gemini embeddings
+
+Implemented:
+
+- Text cleaning before chunking.
+- Approximate 700-token chunks with 120-token overlap.
+- Paragraph and academic-heading preservation during chunking.
+- `DocumentChunk` persistence with page numbers and chunk indexes.
+- Official `google-genai` integration using Gemini Embedding 2.
+- Configurable embedding dimensions with response-dimension validation.
+- Explicit embedding states: `pending`, `embedded`, and `failed`.
+- No fake embeddings when `GEMINI_API_KEY` is missing or the provider fails.
+
+Document details now include chunk text, token counts, and embeddings when available. Without a configured Gemini key, uploads remain successfully extracted with `embedding_status: pending` so they can be embedded after configuration.
+
+Phase 6 will add Qdrant collection management and vector storage after chunking and embeddings have been verified.
 

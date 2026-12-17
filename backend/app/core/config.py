@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     upload_directory: str = "uploads"
     max_upload_size_mb: int = 20
+    chunk_size_tokens: int = 700
+    chunk_overlap_tokens: int = 120
 
     model_config = SettingsConfigDict(
         env_file=".env",

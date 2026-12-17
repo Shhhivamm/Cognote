@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.connection import Base
@@ -58,6 +58,9 @@ class Document(Base):
     status: Mapped[str] = mapped_column(String(20), default="processing", nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     page_count: Mapped[int] = mapped_column(default=0, nullable=False)
+    chunk_count: Mapped[int] = mapped_column(default=0, nullable=False)
+    embedding_status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    embedding_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -76,6 +79,23 @@ class DocumentPage(Base):
     )
     page_number: Mapped[int] = mapped_column(nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class DocumentChunk(Base):
+    # A retrieval-sized text chunk and its optional Gemini embedding.
+    __tablename__ = "document_chunks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(index=True, nullable=False)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(index=True, nullable=False)
+    page_number: Mapped[int] = mapped_column(nullable=False)
+    chunk_index: Mapped[int] = mapped_column(nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    token_count: Mapped[int] = mapped_column(nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
 
 # Database models for application-owned persistent data.
 

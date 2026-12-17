@@ -10,9 +10,12 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import DbSession, get_current_user
 from app.core.config import get_settings
-from app.database.models import Document, DocumentPage, User, Workspace
+from app.database.models import Document, DocumentChunk, DocumentPage, User, Workspace
 from app.schemas.document import DocumentDetailResponse, DocumentResponse
+from app.services.chunker import chunk_text
 from app.services.document_loader import extract_pages, validate_upload
+from app.services.embedding_service import EmbeddingNotConfigured, embed_texts
+from app.services.text_cleaner import clean_text
 
 router = APIRouter(tags=["documents"])
 settings = get_settings()
@@ -81,12 +84,42 @@ async def upload_document(
     db.refresh(document)
 
     try:
-        # Extract text before marking the document as indexed-ready for later phases.
-        page_texts = extract_pages(document.original_filename, file_bytes, extension)
+        # Extract and clean text before creating retrieval-sized chunks.
+        page_texts = [clean_text(page) for page in extract_pages(document.original_filename, file_bytes, extension)]
         for page_number, page_text in enumerate(page_texts, start=1):
             if page_text:
                 db.add(DocumentPage(document_id=document.id, page_number=page_number, text=page_text))
+        chunks = []
+        for page_number, page_text in enumerate(page_texts, start=1):
+            for chunk in chunk_text(page_text, settings.chunk_size_tokens, settings.chunk_overlap_tokens):
+                chunks.append(
+                    DocumentChunk(
+                        document_id=document.id,
+                        user_id=current_user.id,
+                        workspace_id=workspace_id,
+                        page_number=page_number,
+                        chunk_index=len(chunks),
+                        text=chunk.text,
+                        token_count=chunk.token_count,
+                    )
+                )
+        db.add_all(chunks)
         document.page_count = len(page_texts)
+        document.chunk_count = len(chunks)
+        try:
+            embeddings = embed_texts([chunk.text for chunk in chunks])
+            for chunk, embedding in zip(chunks, embeddings):
+                chunk.embedding = embedding
+            document.embedding_status = "embedded"
+            document.embedding_error = None
+        except EmbeddingNotConfigured as error:
+            # Keep chunks available for embedding after GEMINI_API_KEY is configured.
+            document.embedding_status = "pending"
+            document.embedding_error = str(error)
+        except Exception as error:
+            # Never report successful embeddings when the provider call failed.
+            document.embedding_status = "failed"
+            document.embedding_error = str(error)[:1000]
         document.status = "extracted"
         db.commit()
         db.refresh(document)
@@ -131,8 +164,15 @@ def get_document(
             .order_by(DocumentPage.page_number)
         )
     )
+    chunks = list(
+        db.scalars(
+            select(DocumentChunk)
+            .where(DocumentChunk.document_id == document.id)
+            .order_by(DocumentChunk.chunk_index)
+        )
+    )
     document_data = DocumentResponse.model_validate(document).model_dump()
-    return DocumentDetailResponse(**document_data, pages=pages)
+    return DocumentDetailResponse(**document_data, pages=pages, chunks=chunks)
 
 
 @router.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
