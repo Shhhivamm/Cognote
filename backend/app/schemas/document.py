@@ -20,6 +20,8 @@ class DocumentResponse(BaseModel):
     chunk_count: int
     embedding_status: str
     embedding_error: str | None
+    vector_status: str
+    vector_error: str | None
     created_at: datetime
     updated_at: datetime
 

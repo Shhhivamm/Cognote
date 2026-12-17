@@ -126,7 +126,24 @@ Implemented:
 
 Document details now include chunk text, token counts, and embeddings when available. Without a configured Gemini key, uploads remain successfully extracted with `embedding_status: pending` so they can be embedded after configuration.
 
-Phase 6 will add Qdrant collection management and vector storage after chunking and embeddings have been verified.
+## Phase 6: Qdrant vector storage and retrieval
+
+Implemented:
+
+- Automatic Qdrant collection creation with configurable dimensions and cosine distance.
+- Batch chunk upsert with document, workspace, user, page, and text payload metadata.
+- Workspace- and user-filtered semantic similarity search.
+- Configurable similarity threshold and result limit.
+- Vector deletion when a document is deleted.
+- Retry indexing for existing documents through `POST /api/documents/{document_id}/index`.
+- Separate `vector_status` and `vector_error` tracking.
+- Qdrant client/server version alignment.
+
+Semantic search endpoint:
+
+- `POST /api/workspaces/{workspace_id}/search`
+
+The RAG answer-generation pipeline remains Phase 7.
 
 ## Early UI integration for local testing
 

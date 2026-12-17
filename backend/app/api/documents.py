@@ -16,6 +16,7 @@ from app.services.chunker import chunk_text
 from app.services.document_loader import extract_pages, validate_upload
 from app.services.embedding_service import EmbeddingNotConfigured, embed_texts
 from app.services.text_cleaner import clean_text
+from app.services.vector_store import vector_store
 
 router = APIRouter(tags=["documents"])
 settings = get_settings()
@@ -104,6 +105,7 @@ async def upload_document(
                     )
                 )
         db.add_all(chunks)
+        db.flush()
         document.page_count = len(page_texts)
         document.chunk_count = len(chunks)
         try:
@@ -120,6 +122,16 @@ async def upload_document(
             # Never report successful embeddings when the provider call failed.
             document.embedding_status = "failed"
             document.embedding_error = str(error)[:1000]
+        if document.embedding_status == "embedded":
+            try:
+                vector_store.upsert_chunks(chunks, document.original_filename)
+                document.vector_status = "indexed"
+                document.vector_error = None
+            except Exception as error:
+                document.vector_status = "failed"
+                document.vector_error = str(error)[:1000]
+        else:
+            document.vector_status = "pending"
         document.status = "extracted"
         db.commit()
         db.refresh(document)
@@ -175,6 +187,48 @@ def get_document(
     return DocumentDetailResponse(**document_data, pages=pages, chunks=chunks)
 
 
+@router.post("/api/documents/{document_id}/index", response_model=DocumentResponse)
+def index_document(
+    document_id: uuid.UUID,
+    db: DbSession,
+    current_user: User = Depends(get_current_user),
+) -> Document:
+    # Generate missing embeddings and upsert an existing document into Qdrant.
+    document = find_owned_document(document_id, current_user, db)
+    chunks = list(
+        db.scalars(
+            select(DocumentChunk)
+            .where(DocumentChunk.document_id == document.id)
+            .order_by(DocumentChunk.chunk_index)
+        )
+    )
+    if not chunks:
+        raise HTTPException(status_code=422, detail="Document has no extracted chunks")
+    try:
+        if any(not chunk.embedding for chunk in chunks):
+            embeddings = embed_texts([chunk.text for chunk in chunks])
+            for chunk, embedding in zip(chunks, embeddings):
+                chunk.embedding = embedding
+            document.embedding_status = "embedded"
+            document.embedding_error = None
+        vector_store.upsert_chunks(chunks, document.original_filename)
+        document.vector_status = "indexed"
+        document.vector_error = None
+        db.commit()
+        db.refresh(document)
+        return document
+    except EmbeddingNotConfigured as error:
+        document.embedding_status = "pending"
+        document.embedding_error = str(error)
+        db.commit()
+        raise HTTPException(status_code=503, detail=str(error))
+    except Exception as error:
+        document.vector_status = "failed"
+        document.vector_error = str(error)[:1000]
+        db.commit()
+        raise HTTPException(status_code=503, detail=f"Document indexing failed: {type(error).__name__}")
+
+
 @router.delete("/api/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
     document_id: uuid.UUID,
@@ -183,6 +237,10 @@ def delete_document(
 ) -> None:
     # Delete the database record and its securely stored original file.
     document = find_owned_document(document_id, current_user, db)
+    try:
+        vector_store.delete_document(document.id)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=f"Vector deletion failed: {type(error).__name__}")
     stored_path = Path(settings.upload_directory) / str(current_user.id) / str(document.workspace_id) / document.stored_filename
     db.delete(document)
     db.commit()

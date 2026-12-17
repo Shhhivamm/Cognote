@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 20
     chunk_size_tokens: int = 700
     chunk_overlap_tokens: int = 120
+    qdrant_collection_name: str = "note_ai_chunks"
+    rag_similarity_threshold: float = 0.35
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",

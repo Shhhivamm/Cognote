@@ -43,6 +43,8 @@ def _migrate_document_columns() -> None:
         "chunk_count": "INTEGER NOT NULL DEFAULT 0",
         "embedding_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
         "embedding_error": "TEXT",
+        "vector_status": "VARCHAR(20) NOT NULL DEFAULT 'pending'",
+        "vector_error": "TEXT",
     }
     missing_columns = {
         name: definition for name, definition in new_columns.items() if name not in existing_columns

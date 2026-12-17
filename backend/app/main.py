@@ -10,7 +10,9 @@ from app.core.config import get_settings
 from app.api.auth import router as auth_router
 from app.api.workspaces import router as workspace_router
 from app.api.documents import router as document_router
+from app.api.search import router as search_router
 from app.database.connection import init_db
+from app.services.vector_store import vector_store
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -23,6 +25,10 @@ async def lifespan(_: FastAPI):
         init_db()
     except Exception:
         logger.exception("Database initialization failed; API is starting in degraded mode")
+    try:
+        vector_store.ensure_collection()
+    except Exception:
+        logger.exception("Qdrant collection initialization failed; API is starting in degraded mode")
     yield
 
 
@@ -37,6 +43,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(workspace_router)
 app.include_router(document_router)
+app.include_router(search_router)
 
 
 @app.get("/api/health", tags=["health"])
