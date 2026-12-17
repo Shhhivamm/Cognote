@@ -12,6 +12,7 @@ from app.api.workspaces import router as workspace_router
 from app.api.documents import router as document_router
 from app.api.search import router as search_router
 from app.api.chat import router as chat_router
+from app.api.study import router as study_router
 from app.database.connection import init_db
 from app.services.vector_store import vector_store
 
@@ -46,6 +47,7 @@ app.include_router(workspace_router)
 app.include_router(document_router)
 app.include_router(search_router)
 app.include_router(chat_router)
+app.include_router(study_router)
 
 
 @app.get("/api/health", tags=["health"])

@@ -20,22 +20,26 @@ Rules:
 """
 
 
-def generate_answer(question: str, context: str) -> str:
-    # Generate a grounded answer using the configured Gemini Flash model.
+def generate_text(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, temperature: float = 0.2) -> str:
+    # Generate text using the configured Gemini Flash model and system instruction.
     settings = get_settings()
     if not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured")
     client = genai.Client(api_key=settings.gemini_api_key)
-    prompt = f"Retrieved Context:\n{context}\n\nStudent Question:\n{question}"
     response = client.models.generate_content(
         model=settings.gemini_chat_model,
         contents=prompt,
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            temperature=0.2,
+            system_instruction=system_instruction,
+            temperature=temperature,
         ),
     )
     answer = (response.text or "").strip()
     if not answer:
         raise RuntimeError("Gemini returned an empty answer")
     return answer
+
+
+def generate_answer(question: str, context: str) -> str:
+    # Generate a grounded answer using the standard academic assistant instruction.
+    return generate_text(f"Retrieved Context:\n{context}\n\nStudent Question:\n{question}")

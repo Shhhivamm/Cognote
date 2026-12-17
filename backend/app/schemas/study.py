@@ -1,0 +1,30 @@
+# Validated request and response schemas for advanced study tools.
+
+from typing import Literal
+import uuid
+
+from pydantic import BaseModel, Field
+
+
+class StudyRequest(BaseModel):
+    # Feature request grounded in the selected workspace.
+    feature: Literal["exam", "summarize", "explain", "quiz", "important_topics"]
+    prompt: str = Field(min_length=1, max_length=4000)
+    marks: Literal[2, 5, 10] = 5
+    question_count: int = Field(default=5, ge=1, le=15)
+
+
+class StudySource(BaseModel):
+    # Citation metadata for an advanced study response.
+    document_id: uuid.UUID
+    document_name: str
+    page_number: int
+    chunk_index: int
+    score: float
+
+
+class StudyResponse(BaseModel):
+    # Generated study response and supporting source references.
+    feature: str
+    answer: str
+    sources: list[StudySource]

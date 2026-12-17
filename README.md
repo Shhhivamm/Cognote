@@ -209,3 +209,33 @@ npm run dev
 
 Open <http://127.0.0.1:5173>.
 
+## Phase 9: Advanced study tools
+
+Implemented:
+
+- Exam-mode answers for 2, 5, and 10 marks.
+- Chapter/topic summarization.
+- Beginner-friendly “Explain Simply” responses.
+- Grounded MCQ quiz generation with answers and explanations.
+- Important-topic identification from retrieved material.
+- Source citations and workspace ownership checks for every tool.
+
+Study tools endpoint:
+
+- `POST /api/workspaces/{workspace_id}/study`
+
+Request example:
+
+```json
+{
+  "feature": "exam",
+  "prompt": "Explain routing protocols",
+  "marks": 10,
+  "question_count": 5
+}
+```
+
+Supported `feature` values are `exam`, `summarize`, `explain`, `quiz`, and `important_topics`.
+
+Phase 10 will focus on automated test coverage, performance, error handling, and final documentation.
+
