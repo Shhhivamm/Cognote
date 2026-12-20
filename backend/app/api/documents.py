@@ -17,8 +17,6 @@ from app.services.document_loader import extract_pages, validate_upload
 from app.services.embedding_service import EmbeddingNotConfigured, embed_texts
 from app.services.text_cleaner import clean_text
 from app.services.vector_store import vector_store
-from app.services.storage import delete_document as delete_stored_document
-from app.services.storage import save_document
 
 router = APIRouter(tags=["documents"])
 settings = get_settings()
@@ -67,7 +65,10 @@ async def upload_document(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This document is already uploaded")
 
     stored_filename = f"{uuid.uuid4()}{extension}"
-    stored_filename = save_document(str(current_user.id), str(workspace_id), stored_filename, file_bytes)
+    upload_directory = Path(settings.upload_directory) / str(current_user.id) / str(workspace_id)
+    upload_directory.mkdir(parents=True, exist_ok=True)
+    stored_path = upload_directory / stored_filename
+    stored_path.write_bytes(file_bytes)
 
     document = Document(
         user_id=current_user.id,
@@ -240,6 +241,8 @@ def delete_document(
         vector_store.delete_document(document.id)
     except Exception as error:
         raise HTTPException(status_code=503, detail=f"Vector deletion failed: {type(error).__name__}")
+    stored_path = Path(settings.upload_directory) / str(current_user.id) / str(document.workspace_id) / document.stored_filename
     db.delete(document)
     db.commit()
-    delete_stored_document(str(current_user.id), str(document.workspace_id), document.stored_filename)
+    if stored_path.exists():
+        stored_path.unlink()

@@ -108,48 +108,4 @@ npm --prefix frontend run build
 
 Never commit `.env` or expose `GEMINI_API_KEY` to the frontend. The frontend only receives the API base URL; Gemini credentials remain backend-only.
 
-## Vercel deployment
-
-Cognote is configured for two Vercel projects because the frontend and FastAPI backend use different runtimes:
-
-### 1. Deploy the API
-
-Create a Vercel project from this repository with **Root Directory** set to `backend`.
-
-Vercel detects `app/main.py` as the FastAPI entrypoint. Configure these production environment variables in the Vercel project:
-
-```text
-APP_ENV=production
-DATABASE_URL=<managed PostgreSQL connection string>
-QDRANT_URL=<Qdrant Cloud URL>
-QDRANT_API_KEY=<Qdrant Cloud API key>
-GEMINI_API_KEY=<Gemini API key>
-GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
-GEMINI_EMBEDDING_MODEL=gemini-embedding-2
-EMBEDDING_DIMENSIONS=768
-JWT_SECRET_KEY=<long random production secret>
-CORS_ORIGINS=https://your-cognote-frontend.vercel.app
-STORAGE_BACKEND=s3
-S3_ENDPOINT_URL=<S3-compatible endpoint>
-S3_BUCKET_NAME=<bucket name>
-S3_ACCESS_KEY_ID=<access key>
-S3_SECRET_ACCESS_KEY=<secret key>
-S3_REGION=auto
-```
-
-Use managed PostgreSQL, Qdrant Cloud, and S3-compatible object storage in production. Do not use the local Docker services or local upload storage on Vercel.
-
-### 2. Deploy the frontend
-
-Create a second Vercel project from the same repository with **Root Directory** set to `frontend`. Vercel will use `frontend/vercel.json` and build the Vite application.
-
-Set this frontend environment variable:
-
-```text
-VITE_API_BASE_URL=https://your-cognote-api.vercel.app/api
-```
-
-After deployment, update the API project's `CORS_ORIGINS` to the final frontend domain and redeploy the API.
-
-Vercel's FastAPI runtime loads the exported `app` instance as a Python Function; the backend must therefore keep durable state in PostgreSQL, Qdrant, and object storage rather than the function filesystem.
 
