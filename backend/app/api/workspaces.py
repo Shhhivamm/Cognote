@@ -1,7 +1,6 @@
 # HTTP endpoints for user-owned study workspace CRUD operations.
 
 import uuid
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -11,6 +10,7 @@ from app.core.config import get_settings
 from app.database.models import Conversation, Document, DocumentChunk, DocumentPage, Message, MessageSource, User, Workspace
 from app.schemas.workspace import WorkspaceCreate, WorkspaceResponse, WorkspaceUpdate
 from app.services.vector_store import vector_store
+from app.services.storage import delete_document as delete_stored_document
 
 router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
 settings = get_settings()
@@ -111,9 +111,7 @@ def delete_workspace(
             db.delete(page)
         for chunk in db.scalars(select(DocumentChunk).where(DocumentChunk.document_id == document.id)):
             db.delete(chunk)
-        stored_path = Path(settings.upload_directory) / str(current_user.id) / str(document.workspace_id) / document.stored_filename
-        if stored_path.exists():
-            stored_path.unlink()
+        delete_stored_document(str(current_user.id), str(document.workspace_id), document.stored_filename)
         db.delete(document)
     db.delete(workspace)
     db.commit()
