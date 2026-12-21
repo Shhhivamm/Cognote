@@ -1,6 +1,7 @@
 # RAG chat persistence and citation regression tests.
 
 from app.api import chat as chat_api
+from app.services.gemini_service import response_style_instruction
 
 from .test_auth_and_workspaces import register
 
@@ -62,7 +63,7 @@ def test_stream_chat_returns_sse_events(client, monkeypatch):
             "text": "context",
         }]),
     )
-    monkeypatch.setattr(chat_api, "stream_text", lambda prompt: iter(["First ", "chunk."]))
+    monkeypatch.setattr(chat_api, "stream_text", lambda prompt, **kwargs: iter(["First ", "chunk."]))
     response = client.post(
         f"/api/workspaces/{workspace['id']}/chat/stream",
         headers=headers,
@@ -74,3 +75,11 @@ def test_stream_chat_returns_sse_events(client, monkeypatch):
     assert '"text": "First "' in response.text
     assert '"text": "chunk."' in response.text
     assert '"type": "done"' in response.text
+
+
+def test_response_style_adapts_to_requested_length():
+    # Ensure detailed and concise wording produce different answer-depth guidance.
+    detailed = response_style_instruction("Give me a long detailed explanation with examples")
+    concise = response_style_instruction("Explain this briefly")
+    assert "Advantages" in detailed
+    assert "concise" in concise

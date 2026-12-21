@@ -28,9 +28,9 @@ def retrieve_context(question: str, user_id: uuid.UUID, workspace_id: uuid.UUID)
     return context, hits
 
 
-def answer_question(question: str, user_id: uuid.UUID, workspace_id: uuid.UUID) -> tuple[str, list[dict]]:
+def answer_question(question: str, user_id: uuid.UUID, workspace_id: uuid.UUID, mode: str = "default") -> tuple[str, list[dict]]:
     # Retrieve workspace context and generate a grounded response.
     context, hits = retrieve_context(question, user_id, workspace_id)
     if not hits:
         return "I could not find enough supporting material in this workspace to answer that question.", []
-    return generate_answer(question, context), hits
+    return generate_answer(question, context, mode), hits

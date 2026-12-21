@@ -17,7 +17,7 @@ from app.schemas.chat import (
     SourceResponse,
 )
 from app.services.embedding_service import EmbeddingNotConfigured
-from app.services.gemini_service import stream_text
+from app.services.gemini_service import SYSTEM_INSTRUCTION, mode_instruction, response_style_instruction, stream_text
 from app.services.rag_pipeline import answer_question, retrieve_context
 
 router = APIRouter(prefix="/api/workspaces", tags=["chat"])
@@ -89,7 +89,7 @@ def chat(
     db.commit()
     db.refresh(user_message)
     try:
-        answer, hits = answer_question(payload.question, current_user.id, workspace_id)
+        answer, hits = answer_question(payload.question, current_user.id, workspace_id, payload.mode)
     except EmbeddingNotConfigured as error:
         raise HTTPException(status_code=503, detail=str(error))
     except Exception as error:
@@ -165,7 +165,8 @@ def stream_chat(
         try:
             if hits:
                 prompt = f"Retrieved Context:\n{context}\n\nStudent Question:\n{payload.question}"
-                for text in stream_text(prompt):
+                system_instruction = f"{SYSTEM_INSTRUCTION}\n\nStudy mode instruction:\n{mode_instruction(payload.mode)}\n\nResponse style instruction:\n{response_style_instruction(payload.question)}"
+                for text in stream_text(prompt, system_instruction=system_instruction):
                     answer_parts.append(text)
                     yield f"data: {json.dumps({'type': 'token', 'text': text})}\n\n"
             else:
