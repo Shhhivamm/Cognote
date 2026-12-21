@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = 120
     qdrant_collection_name: str = "note_ai_chunks"
     rag_similarity_threshold: float = 0.35
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
