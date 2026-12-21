@@ -75,6 +75,7 @@ button, input, textarea, select { font: inherit; }
 .composer-note { @apply mt-2 text-center text-[10px] text-neutral-700; }
 .documents-panel { @apply hidden w-[290px] shrink-0 overflow-y-auto border-l border-neutral-900 bg-[#0b0b0c] p-5 xl:block; }
 .document-row { @apply flex items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-3; }
+.study-tool-button { @apply flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-xs font-medium text-neutral-200 transition hover:border-neutral-400 hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50; }
 .status-dot { @apply h-1.5 w-1.5 rounded-full; }
 .status-good { @apply bg-neutral-200 shadow-sm shadow-white/40; }
 .status-pending { @apply bg-amber-400; }
@@ -87,6 +88,12 @@ button, input, textarea, select { font: inherit; }
 .typing span:nth-child(3) { animation-delay: 300ms; }
 .modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5 backdrop-blur-sm; }
 .settings-modal { @apply w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.flashcards-modal { @apply w-full max-w-xl rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.flashcard { @apply mt-7 flex min-h-[300px] w-full flex-col items-center justify-center rounded-3xl border border-neutral-800 bg-neutral-900 px-8 text-center transition hover:border-neutral-500; }
+.flashcard-revealed { @apply bg-neutral-900; }
+.flashcard-label { @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-500; }
+.flashcard-content { @apply mt-5 max-w-lg text-xl font-medium leading-8 text-neutral-100; }
+.flashcard-hint { @apply mt-8 text-[11px] text-neutral-600; }
 .settings-section { @apply mt-7 border-t border-neutral-800 pt-4; }
 .settings-label { @apply mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600; }
 .settings-row { @apply flex items-center justify-between gap-4 border-b border-neutral-900 py-3 text-xs text-neutral-300 last:border-0; }
@@ -115,6 +122,7 @@ body[data-theme='light'] .app-shell { border-color: #d4d4d8; box-shadow: 0 24px 
 body[data-theme='light'] .sidebar, body[data-theme='light'] .documents-panel { background: #e4e4e7; border-color: #d4d4d8; }
 body[data-theme='light'] .chat-header { background: rgba(244, 244, 245, .8); border-color: #e4e4e7; }
 body[data-theme='light'] .assistant-bubble, body[data-theme='light'] .document-row, body[data-theme='light'] .suggestion-card, body[data-theme='light'] .composer { background: #ffffff; border-color: #e4e4e7; color: #3f3f46; }
+body[data-theme='light'] .study-tool-button, body[data-theme='light'] .flashcard { background: #ffffff; border-color: #d4d4d8; color: #27272a; }
 body[data-theme='light'] .user-bubble { background: #27272a; color: #ffffff; }
 body[data-theme='light'] .composer-wrap { background: linear-gradient(to top, #f4f4f5 72%, transparent); }
 body[data-theme='light'] .composer textarea { color: #27272a; }

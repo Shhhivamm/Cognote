@@ -1,5 +1,6 @@
 # Grounded orchestration for exam, summary, explanation, quiz, and topic tools.
 
+import json
 import uuid
 
 from app.core.config import get_settings
@@ -14,7 +15,57 @@ FEATURE_INSTRUCTIONS = {
     "explain": "Explain the requested concept in beginner-friendly language using an analogy and a simple example.",
     "quiz": "Create {question_count} multiple-choice questions. Include four options, the correct answer, and a brief explanation for each.",
     "important_topics": "Identify the most important topics in the retrieved material and explain why each deserves study attention.",
+    "flashcards": "Create {question_count} flashcards with one clear question and one accurate answer per card. Return JSON only.",
 }
+
+
+def run_flashcards(
+    prompt: str,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    question_count: int,
+) -> tuple[list[dict], list[dict]]:
+    # Retrieve workspace context and generate structured flashcards.
+    settings = get_settings()
+    query_vector = embed_texts([prompt])[0]
+    hits = vector_store.search(
+        query_vector,
+        user_id,
+        workspace_id,
+        limit=8,
+        score_threshold=settings.rag_similarity_threshold,
+    )
+    if not hits:
+        return [], []
+    context = "\n\n".join(
+        f"Source: {hit['document_name']} — Page {hit['page_number']}\n{hit['text']}"
+        for hit in hits
+    )
+    system_instruction = (
+        "You are Cognote, an intelligent study companion powered by RAG. "
+        "Use only the retrieved context for factual claims. Return only a valid JSON array, "
+        "with no markdown fences or extra text. Each item must contain exactly two string fields: "
+        "question and answer. Make the cards useful for revision and do not duplicate questions."
+    )
+    response = generate_text(
+        f"Retrieved Context:\n{context}\n\nCreate exactly {question_count} flashcards about:\n{prompt}",
+        system_instruction=system_instruction,
+        temperature=0.3,
+    )
+    try:
+        cards = json.loads(response)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("Gemini returned invalid flashcard data") from error
+    if not isinstance(cards, list):
+        raise RuntimeError("Gemini returned invalid flashcard data")
+    valid_cards = [
+        {"question": card["question"].strip(), "answer": card["answer"].strip()}
+        for card in cards
+        if isinstance(card, dict) and isinstance(card.get("question"), str) and isinstance(card.get("answer"), str)
+    ]
+    if not valid_cards:
+        raise RuntimeError("Gemini returned no usable flashcards")
+    return valid_cards[:question_count], hits
 
 
 def run_study_tool(

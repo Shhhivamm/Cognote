@@ -7,9 +7,9 @@ from sqlalchemy import select
 
 from app.api.dependencies import DbSession, get_current_user
 from app.database.models import User, Workspace
-from app.schemas.study import StudyRequest, StudyResponse, StudySource
+from app.schemas.study import Flashcard, StudyRequest, StudyResponse, StudySource
 from app.services.embedding_service import EmbeddingNotConfigured
-from app.services.study_tools import run_study_tool
+from app.services.study_tools import run_flashcards, run_study_tool
 
 router = APIRouter(prefix="/api/workspaces", tags=["study tools"])
 
@@ -28,14 +28,11 @@ def study_tool(
     if workspace is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
     try:
-        answer, hits = run_study_tool(
-            payload.feature,
-            payload.prompt,
-            current_user.id,
-            workspace_id,
-            payload.marks,
-            payload.question_count,
-        )
+        if payload.feature == "flashcards":
+            flashcards, hits = run_flashcards(payload.prompt, current_user.id, workspace_id, payload.question_count)
+            answer = ""
+        else:
+            answer, hits = run_study_tool(payload.feature, payload.prompt, current_user.id, workspace_id, payload.marks, payload.question_count)
     except EmbeddingNotConfigured as error:
         raise HTTPException(status_code=503, detail=str(error))
     except Exception as error:
@@ -53,4 +50,5 @@ def study_tool(
             )
             for hit in hits
         ],
+        flashcards=[Flashcard.model_validate(card) for card in flashcards] if payload.feature == "flashcards" else [],
     )
