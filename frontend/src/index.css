@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* Cognote uses a black, gray, and white visual system with rounded surfaces. */
-body { margin: 0; background: #050505; color: #f5f5f5; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+body { margin: 0; min-height: 100vh; background: #171717; color: #f5f5f5; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 * { box-sizing: border-box; }
 button, input, textarea, select { font: inherit; }
 .field { @apply w-full rounded-xl border border-neutral-700 bg-black px-3 py-3 text-sm text-white outline-none focus:border-neutral-300; }
@@ -18,8 +18,8 @@ button, input, textarea, select { font: inherit; }
 .auth-glow { @apply pointer-events-none absolute rounded-full blur-3xl; }
 .auth-glow-one { @apply -left-24 top-1/4 h-80 w-80 bg-white/5; }
 .auth-glow-two { @apply -right-20 bottom-0 h-96 w-96 bg-neutral-500/10; }
-.app-shell { @apply flex h-screen overflow-hidden bg-black text-white; }
-.sidebar { @apply z-30 w-[280px] shrink-0 border-r border-neutral-900/80 bg-[#080a08]; }
+.app-shell { @apply m-3 flex h-[calc(100vh-24px)] overflow-hidden rounded-[22px] border border-neutral-800 bg-black text-white shadow-2xl shadow-black/50; }
+.sidebar { @apply z-30 w-[260px] shrink-0 border-r border-neutral-900/80 bg-[#0b0b0c]; }
 .sidebar-inner { @apply flex h-full flex-col p-5; }
 .new-chat-button { @apply flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-sm font-medium text-neutral-200 transition hover:border-neutral-400 hover:bg-neutral-800; }
 .sidebar-label { @apply px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600; }
@@ -73,7 +73,7 @@ button, input, textarea, select { font: inherit; }
 .composer-tool { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-600 transition hover:bg-neutral-900 hover:text-neutral-100; }
 .send-button { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-200 text-black transition hover:bg-white disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-600; }
 .composer-note { @apply mt-2 text-center text-[10px] text-neutral-700; }
-.documents-panel { @apply hidden w-[300px] shrink-0 overflow-y-auto border-l border-neutral-900 bg-[#080a08] p-5 xl:block; }
+.documents-panel { @apply hidden w-[290px] shrink-0 overflow-y-auto border-l border-neutral-900 bg-[#0b0b0c] p-5 xl:block; }
 .document-row { @apply flex items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-3; }
 .status-dot { @apply h-1.5 w-1.5 rounded-full; }
 .status-good { @apply bg-neutral-200 shadow-sm shadow-white/40; }
@@ -92,6 +92,13 @@ button, input, textarea, select { font: inherit; }
 .settings-row { @apply flex items-center justify-between gap-4 border-b border-neutral-900 py-3 text-xs text-neutral-300 last:border-0; }
 .settings-key { @apply text-neutral-600; }
 .theme-swatch { @apply h-3 w-3 rounded-full border-2 border-white bg-neutral-500; }
+.theme-toggle { @apply relative flex h-7 w-12 items-center rounded-full border border-neutral-700 bg-neutral-900 px-1 text-neutral-400 transition-colors duration-300; }
+.theme-toggle-light { @apply border-neutral-300 bg-neutral-200 text-neutral-700; }
+.theme-toggle-icon { @apply z-10 flex h-5 w-5 items-center justify-center; }
+.theme-toggle-knob { @apply absolute left-1 h-5 w-5 rounded-full bg-neutral-500 transition-transform duration-300; }
+.theme-toggle-light .theme-toggle-knob { @apply translate-x-5 bg-white shadow-sm; }
+.theme-toggle:active .theme-toggle-knob { animation: toggle-squash 200ms ease-out; }
+@keyframes toggle-squash { 0%, 100% { transform: scaleX(1) scaleY(1); } 45% { transform: scaleX(1.45) scaleY(.72); } }
 
 /* Keep legacy utility classes monochrome after the brand palette update. */
 .text-emerald-300, .text-emerald-400, .text-emerald-500 { color: #d4d4d8 !important; }
@@ -101,7 +108,28 @@ button, input, textarea, select { font: inherit; }
 .hover\\:text-emerald-400:hover, .hover\\:text-emerald-300:hover { color: #ffffff !important; }
 .shadow-emerald-500\/20 { --tw-shadow-color: rgba(255, 255, 255, 0.12) !important; }
 
+/* Light mode keeps the same layout while switching surfaces and readable text. */
+body[data-theme='light'] { background: #f4f4f5; color: #18181b; }
+body[data-theme='light'] .app-shell { background: #f4f4f5; color: #18181b; }
+body[data-theme='light'] .app-shell { border-color: #d4d4d8; box-shadow: 0 24px 80px rgba(24, 24, 27, .12); }
+body[data-theme='light'] .sidebar, body[data-theme='light'] .documents-panel { background: #e4e4e7; border-color: #d4d4d8; }
+body[data-theme='light'] .chat-header { background: rgba(244, 244, 245, .8); border-color: #e4e4e7; }
+body[data-theme='light'] .assistant-bubble, body[data-theme='light'] .document-row, body[data-theme='light'] .suggestion-card, body[data-theme='light'] .composer { background: #ffffff; border-color: #e4e4e7; color: #3f3f46; }
+body[data-theme='light'] .user-bubble { background: #27272a; color: #ffffff; }
+body[data-theme='light'] .composer-wrap { background: linear-gradient(to top, #f4f4f5 72%, transparent); }
+body[data-theme='light'] .composer textarea { color: #27272a; }
+body[data-theme='light'] .bg-black, body[data-theme='light'] .bg-neutral-950 { background-color: #ffffff !important; }
+body[data-theme='light'] .bg-neutral-900 { background-color: #e4e4e7 !important; }
+body[data-theme='light'] .border-neutral-800, body[data-theme='light'] .border-neutral-900 { border-color: #d4d4d8 !important; }
+body[data-theme='light'] .text-white { color: #18181b !important; }
+body[data-theme='light'] .text-neutral-200, body[data-theme='light'] .text-neutral-300 { color: #3f3f46 !important; }
+body[data-theme='light'] .text-neutral-400, body[data-theme='light'] .text-neutral-500 { color: #71717a !important; }
+body[data-theme='light'] .text-neutral-600, body[data-theme='light'] .text-neutral-700 { color: #a1a1aa !important; }
+body[data-theme='light'] .markdown-body h1, body[data-theme='light'] .markdown-body h2, body[data-theme='light'] .markdown-body h3, body[data-theme='light'] .markdown-body strong { color: #18181b !important; }
+body[data-theme='light'] .sidebar-nav-item-active { background: #d4d4d8; color: #18181b; }
+
 @media (max-width: 767px) {
+  .app-shell { @apply m-0 h-screen rounded-none border-0; }
   .sidebar { @apply fixed inset-y-0 left-0 -translate-x-full transition-transform; }
   .sidebar-open { @apply translate-x-0 shadow-2xl shadow-black; }
   .mobile-header { @apply flex; }
