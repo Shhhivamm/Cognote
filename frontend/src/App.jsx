@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { Activity, BookOpen, ChevronDown, FileText, LogOut, Menu, MessageSquarePlus, Paperclip, Plus, Send, Settings, Sparkles, Trash2, X } from 'lucide-react'
-import api from './services/api'
+import { Activity, BookOpen, ChevronDown, Copy, FileText, LogOut, Menu, MessageSquarePlus, Paperclip, Plus, RefreshCw, Send, Settings, Sparkles, Trash2, X } from 'lucide-react'
+import api, { streamChat } from './services/api'
 
 const emptyAuth = { email: '', password: '', full_name: '' }
 const suggestions = ['Explain a topic from my notes', 'Summarize this chapter', 'Prepare a 10-mark answer', 'Generate important questions']
 
-// Convert API failures into concise messages for the interface.
-function getError(error) { return error.response?.data?.detail || 'Something went wrong. Please try again.' }
+// Convert API failures into a useful message for the interface.
+function getError(error) { return error.response?.data?.detail || (error.request ? 'Cannot reach the API server. Start FastAPI and check VITE_API_URL.' : error.message) || 'Something went wrong. Please try again.' }
 
 // Format an API timestamp for the conversation list.
 function formatDate(value) { return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(value)) }
@@ -49,13 +49,13 @@ function DocumentsPanel({ workspace, documents, onUpload, onDelete }) {
   return <section className="documents-panel"><div className="flex items-center justify-between"><div><p className="eyebrow">Knowledge base</p><h2 className="mt-1 text-base font-semibold text-white">{workspace?.name || 'Select a workspace'}</h2></div><button className="icon-button" onClick={() => inputRef.current?.click()} disabled={!workspace}><Paperclip size={15} /> Add files</button><input ref={inputRef} className="hidden" type="file" accept=".pdf,.docx,.txt" onChange={onUpload} /></div><div className="mt-4 space-y-2">{documents.length === 0 && <p className="rounded-xl border border-dashed border-neutral-800 px-4 py-5 text-center text-xs leading-5 text-neutral-600">Upload notes, PDFs, or lecture material to build your knowledge base.</p>}{documents.map((document) => <div className="document-row" key={document.id}><FileText size={16} className="shrink-0 text-emerald-400" /><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-neutral-300">{document.original_filename}</p><p className="mt-1 text-[10px] text-neutral-600">{document.page_count} pages · {document.chunk_count} chunks</p></div><div className="flex items-center gap-2"><span className={`status-dot ${document.vector_status === 'indexed' ? 'status-good' : 'status-pending'}`} title={`Qdrant: ${document.vector_status}`} /><button className="text-neutral-700 transition hover:text-red-400" onClick={() => onDelete(document.id)} title="Delete document"><Trash2 size={14} /></button></div></div>)}</div></section>
 }
 
-function ChatMessage({ message }) {
+function ChatMessage({ message, onCopy, onRegenerate, copied }) {
   const isUser = message.role === 'user'
-  return <div className={`message-row ${isUser ? 'message-row-user' : ''}`}><div className={isUser ? 'user-bubble' : 'assistant-bubble'}>{isUser ? <p className="whitespace-pre-wrap">{message.content}</p> : <div className="markdown-body"><ReactMarkdown>{message.content}</ReactMarkdown></div>}{!isUser && message.sources?.length > 0 && <div className="sources"><p className="source-label">Sources</p>{message.sources.map((source) => <div className="source-chip" key={`${source.document_id}-${source.chunk_index}`}><FileText size={12} /><span>{source.document_name}</span><span className="text-neutral-500">p. {source.page_number}</span></div>)}</div>}</div></div>
+  return <div className={`message-row ${isUser ? 'message-row-user' : ''}`}><div className={isUser ? 'user-bubble' : 'assistant-bubble'}>{isUser ? <p className="whitespace-pre-wrap">{message.content}</p> : <><div className="markdown-body"><ReactMarkdown>{message.content}</ReactMarkdown></div>{!message.streaming && message.content && <div className="mt-3 flex items-center gap-3 border-t border-neutral-800/70 pt-2"><button className="flex items-center gap-1.5 text-[11px] text-neutral-500 transition hover:text-emerald-400" onClick={() => onCopy(message)} title="Copy answer"><Copy size={12} /> {copied ? 'Copied' : 'Copy'}</button><button className="flex items-center gap-1.5 text-[11px] text-neutral-500 transition hover:text-emerald-400" onClick={() => onRegenerate(message)} title="Regenerate answer"><RefreshCw size={12} /> Regenerate</button></div>}</>}{!isUser && message.sources?.length > 0 && <div className="sources"><p className="source-label">Sources</p>{message.sources.map((source) => <div className="source-chip" key={`${source.document_id}-${source.chunk_index}`}><FileText size={12} /><span>{source.document_name}</span><span className="text-neutral-500">p. {source.page_number}</span></div>)}</div>}</div></div>
 }
 
-function ChatArea({ workspace, messages, input, setInput, onSend, sending, onSuggestion }) {
-  return <section className="chat-area"><div className="chat-header"><div className="flex items-center gap-3"><div className="workspace-icon"><BookOpen size={17} /></div><div><p className="text-sm font-semibold text-neutral-200">{workspace?.name || 'Cognote'}</p><p className="text-[11px] text-neutral-600">Grounded in your knowledge base</p></div></div></div><div className="chat-scroll"><div className="mx-auto max-w-3xl px-5 pb-32 pt-10">{messages.length === 0 ? <div className="welcome-state"><div className="welcome-icon"><Sparkles size={22} /></div><p className="eyebrow mt-6">{workspace ? `Ready in ${workspace.name}` : 'Your AI study companion'}</p><h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">What are you learning today?</h2><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-neutral-500">Ask questions about your notes and get clear, cited answers grounded in the material you uploaded.</p><div className="suggestion-grid mt-9">{suggestions.map((suggestion) => <button key={suggestion} className="suggestion-card" onClick={() => onSuggestion(suggestion)}>{suggestion}<span>↗</span></button>)}</div></div> : messages.map((message) => <ChatMessage key={message.id || `${message.role}-${message.content}`} message={message} />)}{sending && <div className="message-row"><div className="assistant-bubble typing"><span /><span /><span /></div></div>}</div></div><div className="composer-wrap"><form className="composer" onSubmit={onSend}><textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onSend(event) } }} placeholder={workspace ? 'Ask anything about your notes…' : 'Select a workspace to start chatting'} disabled={!workspace || sending} rows={1} /><button className="send-button" disabled={!input.trim() || !workspace || sending} title="Send message"><Send size={17} /></button></form><p className="composer-note">Cognote can make mistakes. Check important information against your notes.</p></div></section>
+function ChatArea({ workspace, messages, input, setInput, onSend, onCopy, onRegenerate, copiedMessageId, sending, onSuggestion }) {
+  return <section className="chat-area"><div className="chat-header"><div className="flex items-center gap-3"><div className="workspace-icon"><BookOpen size={17} /></div><div><p className="text-sm font-semibold text-neutral-200">{workspace?.name || 'Cognote'}</p><p className="text-[11px] text-neutral-600">Grounded in your knowledge base</p></div></div></div><div className="chat-scroll"><div className="mx-auto max-w-3xl px-5 pb-32 pt-10">{messages.length === 0 ? <div className="welcome-state"><div className="welcome-icon"><Sparkles size={22} /></div><p className="eyebrow mt-6">{workspace ? `Ready in ${workspace.name}` : 'Your AI study companion'}</p><h2 className="mt-3 text-3xl font-semibold tracking-tight text-white">What are you learning today?</h2><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-neutral-500">Ask questions about your notes and get clear, cited answers grounded in the material you uploaded.</p><div className="suggestion-grid mt-9">{suggestions.map((suggestion) => <button key={suggestion} className="suggestion-card" onClick={() => onSuggestion(suggestion)}>{suggestion}<span>↗</span></button>)}</div></div> : messages.map((message, index) => <ChatMessage key={message.id || `${message.role}-${message.content}`} message={message} copied={copiedMessageId === message.id} onCopy={onCopy} onRegenerate={() => onRegenerate(messages.slice(0, index).reverse().find((item) => item.role === 'user')?.content)} />)}{sending && <div className="message-row"><div className="assistant-bubble typing"><span /><span /><span /></div></div>}</div></div><div className="composer-wrap"><form className="composer" onSubmit={onSend}><textarea value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); onSend(event) } }} placeholder={workspace ? 'Ask anything about your notes…' : 'Select a workspace to start chatting'} disabled={!workspace || sending} rows={1} /><button className="send-button" disabled={!input.trim() || !workspace || sending} title="Send message"><Send size={17} /></button></form><p className="composer-note">Cognote can make mistakes. Check important information against your notes.</p></div></section>
 }
 
 function App() {
@@ -71,6 +71,7 @@ function App() {
   const [error, setError] = useState('')
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [copiedMessageId, setCopiedMessageId] = useState(null)
 
   // Load the user's workspaces after authentication.
   useEffect(() => { if (!user) return; api.get('/workspaces').then((response) => { setWorkspaces(response.data); if (response.data.length) setSelectedWorkspace(response.data[0]) }).catch((requestError) => setError(getError(requestError))) }, [user])
@@ -96,15 +97,50 @@ function App() {
   // Delete a document and its Qdrant vectors from the selected workspace.
   const deleteDocument = async (documentId) => { if (!window.confirm('Delete this document and its indexed vectors?')) return; try { await api.delete(`/documents/${documentId}`); setDocuments((current) => current.filter((document) => document.id !== documentId)) } catch (requestError) { setError(getError(requestError)) } }
 
-  // Send a question to the RAG endpoint and append the cited answer.
-  const sendMessage = async (event) => { event?.preventDefault(); if (!input.trim() || !selectedWorkspace || sending) return; const question = input.trim(); setInput(''); setSending(true); setError(''); setMessages((current) => [...current, { id: `local-${Date.now()}`, role: 'user', content: question }]); try { const response = await api.post(`/workspaces/${selectedWorkspace.id}/chat`, { question, conversation_id: activeConversation }); const result = response.data; setActiveConversation(result.conversation_id); setMessages((current) => [...current, { id: result.assistant_message_id, role: 'assistant', content: result.answer, sources: result.sources }]); const conversationsResponse = await api.get(`/workspaces/${selectedWorkspace.id}/conversations`); setConversations(conversationsResponse.data) } catch (requestError) { setMessages((current) => current.slice(0, -1)); setError(getError(requestError)) } finally { setSending(false) } }
+  // Send a question and render each streamed answer chunk inside the assistant bubble.
+  const sendMessage = async (event, questionOverride = '') => {
+    event?.preventDefault()
+    if (!(questionOverride || input).trim() || !selectedWorkspace || sending) return
+    const question = (questionOverride || input).trim()
+    const userMessageId = `local-user-${Date.now()}`
+    const assistantMessageId = `local-assistant-${Date.now()}`
+    let streamedAnswer = ''
+    setInput('')
+    setSending(true)
+    setError('')
+    setMessages((current) => [...current, { id: userMessageId, role: 'user', content: question }, { id: assistantMessageId, role: 'assistant', content: '', sources: [], streaming: true }])
+    try {
+      await streamChat(`/workspaces/${selectedWorkspace.id}/chat/stream`, { question, conversation_id: activeConversation }, (streamEvent) => {
+        if (streamEvent.type === 'meta') setActiveConversation(streamEvent.conversation_id)
+        if (streamEvent.type === 'token') {
+          streamedAnswer += streamEvent.text
+          setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, content: streamedAnswer, streaming: true } : message))
+        }
+        if (streamEvent.type === 'done') setMessages((current) => current.map((message) => message.id === assistantMessageId ? { ...message, id: streamEvent.assistant_message_id, sources: streamEvent.sources || [], streaming: false } : message))
+        if (streamEvent.type === 'error') throw new Error(streamEvent.message)
+      })
+      const conversationsResponse = await api.get(`/workspaces/${selectedWorkspace.id}/conversations`)
+      setConversations(conversationsResponse.data)
+    } catch (requestError) {
+      setMessages((current) => current.filter((message) => message.id !== assistantMessageId))
+      setError(requestError.message || getError(requestError))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // Copy an assistant answer to the clipboard and show brief feedback.
+  const copyMessage = async (message) => { await navigator.clipboard.writeText(message.content); setCopiedMessageId(message.id); window.setTimeout(() => setCopiedMessageId(null), 1500) }
+
+  // Regenerate an answer by sending its preceding user question through streaming chat.
+  const regenerateAnswer = (question) => { if (question && !sending) sendMessage(null, question) }
 
   // Clear the local session and return to the branded login screen.
   const logout = () => { localStorage.removeItem('note_ai_token'); localStorage.removeItem('note_ai_user'); setUser(null); setSettingsOpen(false) }
 
   if (!user || !localStorage.getItem('note_ai_token')) return <AuthScreen onAuthenticated={setUser} />
 
-  return <div className="app-shell"><Sidebar user={user} workspaces={workspaces} selectedWorkspace={selectedWorkspace} conversations={conversations} activeConversation={activeConversation} onWorkspaceChange={(id) => setSelectedWorkspace(workspaces.find((workspace) => workspace.id === id))} onConversationChange={selectConversation} onNewChat={newChat} onCreateWorkspace={createWorkspace} onDeleteWorkspace={deleteWorkspace} onSettings={() => setSettingsOpen(true)} open={mobileSidebar} onClose={() => setMobileSidebar(false)} /><div className="app-main"><header className="mobile-header"><button className="icon-button" onClick={() => setMobileSidebar(true)}><Menu size={18} /></button><Brand /><div className="w-10" /></header>{error && <div className="global-error"><span>{error}</span><button onClick={() => setError('')}><X size={14} /></button></div>}<ChatArea workspace={selectedWorkspace} messages={messages} input={input} setInput={setInput} onSend={sendMessage} sending={sending} onSuggestion={(suggestion) => setInput(suggestion)} /><DocumentsPanel workspace={selectedWorkspace} documents={documents} onUpload={uploadDocument} onDelete={deleteDocument} /></div>{settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onLogout={logout} />}</div>
+  return <div className="app-shell"><Sidebar user={user} workspaces={workspaces} selectedWorkspace={selectedWorkspace} conversations={conversations} activeConversation={activeConversation} onWorkspaceChange={(id) => setSelectedWorkspace(workspaces.find((workspace) => workspace.id === id))} onConversationChange={selectConversation} onNewChat={newChat} onCreateWorkspace={createWorkspace} onDeleteWorkspace={deleteWorkspace} onSettings={() => setSettingsOpen(true)} open={mobileSidebar} onClose={() => setMobileSidebar(false)} /><div className="app-main"><header className="mobile-header"><button className="icon-button" onClick={() => setMobileSidebar(true)}><Menu size={18} /></button><Brand /><div className="w-10" /></header>{error && <div className="global-error"><span>{error}</span><button onClick={() => setError('')}><X size={14} /></button></div>}<ChatArea workspace={selectedWorkspace} messages={messages} input={input} setInput={setInput} onSend={sendMessage} onCopy={copyMessage} onRegenerate={regenerateAnswer} copiedMessageId={copiedMessageId} sending={sending} onSuggestion={(suggestion) => setInput(suggestion)} /><DocumentsPanel workspace={selectedWorkspace} documents={documents} onUpload={uploadDocument} onDelete={deleteDocument} /></div>{settingsOpen && <SettingsModal user={user} onClose={() => setSettingsOpen(false)} onLogout={logout} />}</div>
 }
 
 export default App

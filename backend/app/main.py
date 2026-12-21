@@ -50,6 +50,17 @@ app.include_router(chat_router)
 app.include_router(study_router)
 
 
+@app.get("/", tags=["health"])
+def root() -> dict[str, str]:
+    # Provide a useful response when the backend root URL is opened directly.
+    return {
+        "name": "Cognote API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
 @app.get("/api/health", tags=["health"])
 def health() -> dict[str, str]:
     # Confirm that the FastAPI process is running.

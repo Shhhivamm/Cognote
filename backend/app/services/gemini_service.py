@@ -43,3 +43,23 @@ def generate_text(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, tem
 def generate_answer(question: str, context: str) -> str:
     # Generate a grounded answer using the standard academic assistant instruction.
     return generate_text(f"Retrieved Context:\n{context}\n\nStudent Question:\n{question}")
+
+
+def stream_text(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, temperature: float = 0.2):
+    # Stream Gemini text chunks as they are generated.
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    client = genai.Client(api_key=settings.gemini_api_key)
+    response_stream = client.models.generate_content_stream(
+        model=settings.gemini_chat_model,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=temperature,
+        ),
+    )
+    for response in response_stream:
+        text = (response.text or "")
+        if text:
+            yield text
