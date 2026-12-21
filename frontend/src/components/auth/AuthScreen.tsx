@@ -1,0 +1,16 @@
+import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useCogNote } from "@/store/cognote-store";
+import { cognoteApi } from "@/lib/api";
+
+export function AuthScreen() {
+  const { authenticate } = useCogNote();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: React.FormEvent) => { event.preventDefault(); setBusy(true); setError(""); try { const response = mode === "login" ? await cognoteApi.login({ email, password }) : await cognoteApi.register({ email, password, full_name: fullName }); authenticate(response.user, response.access_token) } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Authentication failed") } finally { setBusy(false) } };
+  return <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12"><section className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-2xl sm:p-10"><div className="flex items-center gap-3"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Sparkles className="size-5" /></span><span className="text-lg font-semibold">CogNote</span></div><p className="mt-12 text-xs font-semibold uppercase tracking-[0.2em] text-primary">AI study companion</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Make your notes<br /><span className="text-muted-foreground">think with you.</span></h1><p className="mt-4 text-sm leading-6 text-muted-foreground">Upload study material, ask grounded questions, and revise with your personal AI study companion.</p><form onSubmit={submit} className="mt-8 space-y-3">{mode === "register" && <input className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-ring" placeholder="Full name" value={fullName} onChange={(event) => setFullName(event.target.value)} />}<input required type="email" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-ring" placeholder="Email address" value={email} onChange={(event) => setEmail(event.target.value)} /><input required minLength={8} type="password" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus:border-ring" placeholder="Password" value={password} onChange={(event) => setPassword(event.target.value)} />{error && <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}<button disabled={busy} className="h-11 w-full rounded-xl bg-primary text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50">{busy ? "Connecting…" : mode === "login" ? "Continue to CogNote" : "Create your account"}</button></form><button className="mt-5 w-full text-sm text-muted-foreground hover:text-foreground" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError("") }}>{mode === "login" ? "New to CogNote? Create an account" : "Already have an account? Sign in"}</button></section></main>;
+}

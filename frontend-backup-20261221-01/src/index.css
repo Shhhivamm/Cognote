@@ -18,9 +18,18 @@ button, input, textarea, select { font: inherit; }
 .auth-glow { @apply pointer-events-none absolute rounded-full blur-3xl; }
 .auth-glow-one { @apply -left-24 top-1/4 h-80 w-80 bg-white/5; }
 .auth-glow-two { @apply -right-20 bottom-0 h-96 w-96 bg-neutral-500/10; }
-.app-shell { @apply m-3 flex h-[calc(100vh-24px)] overflow-hidden rounded-[22px] border border-neutral-800 bg-black text-white shadow-2xl shadow-black/50; }
-.sidebar { @apply z-30 w-[260px] shrink-0 border-r border-neutral-900/80 bg-[#0b0b0c]; }
+.app-shell { @apply m-3 flex h-[calc(100vh-24px)] overflow-hidden rounded-[22px] border border-white/10 bg-black/80 text-white shadow-2xl shadow-black/50 backdrop-blur-2xl; }
+.sidebar { @apply z-30 w-[260px] shrink-0 border-r border-white/10 bg-white/[0.035] transition-[width] duration-300; }
 .sidebar-inner { @apply flex h-full flex-col p-5; }
+.sidebar-collapse-button { @apply hidden items-center justify-center rounded-xl border border-transparent p-2 text-neutral-500 transition hover:border-neutral-800 hover:text-neutral-100 sm:flex; }
+.sidebar-collapsed { @apply w-[76px]; }
+.sidebar-collapsed .sidebar-inner { @apply items-center px-2; }
+.sidebar-collapsed .brand > div:last-child, .sidebar-collapsed .sidebar-label, .sidebar-collapsed .sidebar-add, .sidebar-collapsed .sidebar-search, .sidebar-collapsed .conversation-list, .sidebar-collapsed .appearance-label { display: none; }
+.sidebar-collapsed .new-chat-button, .sidebar-collapsed .sidebar-nav-item, .sidebar-collapsed .sidebar-footer-item { justify-content: center; font-size: 0; }
+.sidebar-collapsed .new-chat-button svg, .sidebar-collapsed .sidebar-nav-item svg, .sidebar-collapsed .sidebar-footer-item svg { margin: 0; }
+.sidebar-collapsed .workspace-select { display: none; }
+.sidebar-collapsed .avatar { margin: 0; }
+.sidebar-collapsed .sidebar-collapse-button { display: flex; }
 .new-chat-button { @apply flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-sm font-medium text-neutral-200 transition hover:border-neutral-400 hover:bg-neutral-800; }
 .sidebar-label { @apply px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600; }
 .workspace-select { @apply w-full appearance-none rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2.5 text-sm text-neutral-300 outline-none transition focus:border-neutral-500; }
@@ -38,7 +47,8 @@ button, input, textarea, select { font: inherit; }
 .avatar { @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-700 text-xs font-semibold text-neutral-100; }
 .app-main { @apply relative flex min-w-0 flex-1; }
 .chat-area { @apply relative flex min-w-0 flex-1 flex-col; }
-.chat-header { @apply flex h-[72px] shrink-0 items-center justify-between border-b border-neutral-900/80 bg-black/30 px-5 sm:px-8; }
+.chat-header { @apply flex h-[72px] shrink-0 items-center justify-between border-b border-white/10 bg-white/[0.025] px-5 backdrop-blur-xl sm:px-8; }
+.chat-header-actions { @apply flex items-center gap-2; }
 .workspace-icon { @apply flex h-8 w-8 items-center justify-center rounded-xl bg-neutral-800 text-neutral-200; }
 .context-pill { @apply ml-2 hidden items-center gap-1.5 rounded-full border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-[10px] text-neutral-400 sm:inline-flex; }
 .context-dot { @apply h-1.5 w-1.5 rounded-full bg-neutral-300 shadow-sm shadow-white/30; }
@@ -88,23 +98,60 @@ button, input, textarea, select { font: inherit; }
 .typing span:nth-child(3) { animation-delay: 300ms; }
 .modal-backdrop { @apply fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5 backdrop-blur-sm; }
 .settings-modal { @apply w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.profile-menu { @apply relative; }
+.profile-trigger { @apply flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 text-left transition hover:border-neutral-800 hover:bg-neutral-900; }
+.profile-trigger strong { @apply block max-w-[130px] truncate text-xs font-medium text-neutral-200; }
+.profile-trigger small { @apply block max-w-[130px] truncate text-[10px] text-neutral-600; }
+.profile-dropdown { @apply absolute right-0 top-12 z-40 w-48 rounded-2xl border border-white/10 bg-neutral-950/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl; }
+.profile-dropdown button { @apply flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-neutral-400 transition hover:bg-neutral-900 hover:text-white; }
+.profile-divider { @apply my-1 border-t border-neutral-800; }
+.profile-dropdown .profile-logout { @apply text-red-300 hover:bg-red-950/30 hover:text-red-200; }
+.profile-modal, .help-modal { @apply w-full max-w-md rounded-3xl border border-white/10 bg-neutral-950/90 p-6 shadow-2xl shadow-black/50 backdrop-blur-xl; }
+.profile-card { @apply flex items-center gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/70 p-4; }
+.profile-large-avatar { @apply flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-700 text-xl font-semibold text-white; }
+.help-list { @apply space-y-4; }
+.help-list > div { @apply flex gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/50 p-4; }
+.help-list > div > span { @apply text-xs text-neutral-600; }
+.help-list strong { @apply block text-sm font-medium text-neutral-200; }
+.help-list small { @apply mt-1 block text-xs leading-5 text-neutral-500; }
 .flashcards-modal { @apply w-full max-w-xl rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.summary-modal { @apply max-h-[80vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.search-modal { @apply w-full max-w-3xl rounded-3xl border border-neutral-800 bg-neutral-950 p-6 shadow-2xl shadow-black; }
+.search-notes-launcher { @apply absolute right-5 top-4 z-10 inline-flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-950 px-3 py-2 text-xs text-neutral-500 transition hover:border-neutral-500 hover:text-neutral-100; }
+.search-form { @apply flex items-center gap-2 rounded-2xl border border-neutral-700 bg-neutral-950 p-2; }
+.search-form > svg { @apply ml-2 shrink-0 text-neutral-600; }
+.search-form input { @apply min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-neutral-200 outline-none placeholder:text-neutral-600; }
+.search-form .primary-button { @apply px-4 py-2; }
+.search-results { @apply max-h-[52vh] space-y-3 overflow-y-auto; }
+.search-result { @apply rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4; }
+.summary-content { @apply text-sm leading-7 text-neutral-300; }
+.summary-content h1, .summary-content h2, .summary-content h3 { @apply mb-3 mt-6 font-semibold text-white; }
+.summary-content ul { @apply mb-4 list-disc space-y-1 pl-5; }
+.summary-content ol { @apply mb-4 list-decimal space-y-1 pl-5; }
 .flashcard { @apply mt-7 flex min-h-[300px] w-full flex-col items-center justify-center rounded-3xl border border-neutral-800 bg-neutral-900 px-8 text-center transition hover:border-neutral-500; }
 .flashcard-revealed { @apply bg-neutral-900; }
 .flashcard-label { @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-500; }
 .flashcard-content { @apply mt-5 max-w-lg text-xl font-medium leading-8 text-neutral-100; }
 .flashcard-hint { @apply mt-8 text-[11px] text-neutral-600; }
+.quiz-question { @apply mt-7 rounded-2xl border border-neutral-800 bg-neutral-900 px-5 py-5 text-base leading-7 text-neutral-100; }
+.quiz-option { @apply flex w-full items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-left text-sm text-neutral-300 transition hover:border-neutral-500 hover:bg-neutral-900 disabled:cursor-default; }
+.quiz-option > span { @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-neutral-800 text-xs text-neutral-400; }
+.quiz-option-correct { @apply border-white bg-neutral-800 text-white; }
+.quiz-option-wrong { @apply border-red-700 bg-red-950/30 text-red-200; }
+.quiz-explanation { @apply mt-4 rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-xs leading-5 text-neutral-400; }
+.quiz-explanation strong { @apply mr-2 text-neutral-100; }
+.quiz-result { @apply flex min-h-[300px] flex-col items-center justify-center text-center; }
 .settings-section { @apply mt-7 border-t border-neutral-800 pt-4; }
 .settings-label { @apply mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-600; }
 .settings-row { @apply flex items-center justify-between gap-4 border-b border-neutral-900 py-3 text-xs text-neutral-300 last:border-0; }
 .settings-key { @apply text-neutral-600; }
 .theme-swatch { @apply h-3 w-3 rounded-full border-2 border-white bg-neutral-500; }
-.theme-toggle { @apply relative flex h-7 w-12 items-center rounded-full border border-neutral-700 bg-neutral-900 px-1 text-neutral-400 transition-colors duration-300; }
+.theme-toggle { @apply relative flex h-7 w-12 items-center rounded-full border border-neutral-700 bg-neutral-900 px-1 text-neutral-400 transition-colors duration-150; }
 .theme-toggle-light { @apply border-neutral-300 bg-neutral-200 text-neutral-700; }
 .theme-toggle-icon { @apply z-10 flex h-5 w-5 items-center justify-center; }
-.theme-toggle-knob { @apply absolute left-1 h-5 w-5 rounded-full bg-neutral-500 transition-transform duration-300; }
+.theme-toggle-knob { @apply absolute left-1 h-5 w-5 rounded-full bg-neutral-500 transition-transform duration-150; }
 .theme-toggle-light .theme-toggle-knob { @apply translate-x-5 bg-white shadow-sm; }
-.theme-toggle:active .theme-toggle-knob { animation: toggle-squash 200ms ease-out; }
+.theme-toggle:active .theme-toggle-knob { animation: toggle-squash 100ms ease-out; }
 @keyframes toggle-squash { 0%, 100% { transform: scaleX(1) scaleY(1); } 45% { transform: scaleX(1.45) scaleY(.72); } }
 
 /* Keep legacy utility classes monochrome after the brand palette update. */
@@ -119,10 +166,20 @@ button, input, textarea, select { font: inherit; }
 body[data-theme='light'] { background: #f4f4f5; color: #18181b; }
 body[data-theme='light'] .app-shell { background: #f4f4f5; color: #18181b; }
 body[data-theme='light'] .app-shell { border-color: #d4d4d8; box-shadow: 0 24px 80px rgba(24, 24, 27, .12); }
+body[data-theme='light'] .app-shell { background: rgba(255,255,255,.86); }
+body[data-theme='light'] .sidebar { background: rgba(244,244,245,.8); border-color: #d4d4d8; }
+body[data-theme='light'] .chat-header { background: rgba(255,255,255,.72); border-color: #e4e4e7; }
+body[data-theme='light'] .profile-dropdown, body[data-theme='light'] .profile-modal, body[data-theme='light'] .help-modal { background: rgba(255,255,255,.96); border-color: #d4d4d8; }
+body[data-theme='light'] .profile-card, body[data-theme='light'] .help-list > div { background: #f4f4f5; border-color: #e4e4e7; }
 body[data-theme='light'] .sidebar, body[data-theme='light'] .documents-panel { background: #e4e4e7; border-color: #d4d4d8; }
 body[data-theme='light'] .chat-header { background: rgba(244, 244, 245, .8); border-color: #e4e4e7; }
 body[data-theme='light'] .assistant-bubble, body[data-theme='light'] .document-row, body[data-theme='light'] .suggestion-card, body[data-theme='light'] .composer { background: #ffffff; border-color: #e4e4e7; color: #3f3f46; }
 body[data-theme='light'] .study-tool-button, body[data-theme='light'] .flashcard { background: #ffffff; border-color: #d4d4d8; color: #27272a; }
+body[data-theme='light'] .summary-modal { background: #ffffff; border-color: #d4d4d8; }
+body[data-theme='light'] .search-modal, body[data-theme='light'] .search-form, body[data-theme='light'] .search-result { background: #ffffff; border-color: #d4d4d8; }
+body[data-theme='light'] .search-notes-launcher { background: #ffffff; border-color: #d4d4d8; color: #52525b; }
+body[data-theme='light'] .summary-content h1, body[data-theme='light'] .summary-content h2, body[data-theme='light'] .summary-content h3 { color: #18181b; }
+body[data-theme='light'] .quiz-question, body[data-theme='light'] .quiz-option, body[data-theme='light'] .quiz-explanation { background: #ffffff; border-color: #e4e4e7; color: #3f3f46; }
 body[data-theme='light'] .user-bubble { background: #27272a; color: #ffffff; }
 body[data-theme='light'] .composer-wrap { background: linear-gradient(to top, #f4f4f5 72%, transparent); }
 body[data-theme='light'] .composer textarea { color: #27272a; }

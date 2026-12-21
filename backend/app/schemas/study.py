@@ -29,9 +29,18 @@ class Flashcard(BaseModel):
     answer: str
 
 
+class QuizQuestion(BaseModel):
+    # A multiple-choice question with its correct option and explanation.
+    question: str
+    options: list[str] = Field(min_length=2, max_length=6)
+    answer_index: int = Field(ge=0, le=5)
+    explanation: str
+
+
 class StudyResponse(BaseModel):
     # Generated study response and supporting source references.
     feature: str
     answer: str
     sources: list[StudySource]
     flashcards: list[Flashcard] = []
+    quiz: list[QuizQuestion] = []

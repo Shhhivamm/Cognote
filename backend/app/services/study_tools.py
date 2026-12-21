@@ -68,6 +68,56 @@ def run_flashcards(
     return valid_cards[:question_count], hits
 
 
+def run_quiz(
+    prompt: str,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    question_count: int,
+) -> tuple[list[dict], list[dict]]:
+    # Retrieve workspace context and generate a structured multiple-choice quiz.
+    settings = get_settings()
+    query_vector = embed_texts([prompt])[0]
+    hits = vector_store.search(query_vector, user_id, workspace_id, limit=8, score_threshold=settings.rag_similarity_threshold)
+    if not hits:
+        return [], []
+    context = "\n\n".join(f"Source: {hit['document_name']} — Page {hit['page_number']}\n{hit['text']}" for hit in hits)
+    system_instruction = (
+        "You are Cognote, an intelligent study companion powered by RAG. Use only the retrieved context. "
+        "Return only valid JSON with no markdown. Return an array of objects containing question, options, "
+        "answer_index, and explanation. options must contain exactly four strings and answer_index must be "
+        "the zero-based index of the correct option."
+    )
+    response = generate_text(
+        f"Retrieved Context:\n{context}\n\nCreate exactly {question_count} multiple-choice questions about:\n{prompt}",
+        system_instruction=system_instruction,
+        temperature=0.3,
+    )
+    try:
+        questions = json.loads(response)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("Gemini returned invalid quiz data") from error
+    valid_questions = [
+        {
+            "question": item["question"].strip(),
+            "options": [option.strip() for option in item["options"]],
+            "answer_index": item["answer_index"],
+            "explanation": item["explanation"].strip(),
+        }
+        for item in questions
+        if isinstance(item, dict)
+        and isinstance(item.get("question"), str)
+        and isinstance(item.get("options"), list)
+        and len(item["options"]) == 4
+        and all(isinstance(option, str) for option in item["options"])
+        and isinstance(item.get("answer_index"), int)
+        and 0 <= item["answer_index"] < 4
+        and isinstance(item.get("explanation"), str)
+    ]
+    if not valid_questions:
+        raise RuntimeError("Gemini returned no usable quiz questions")
+    return valid_questions[:question_count], hits
+
+
 def run_study_tool(
     feature: str,
     prompt: str,
