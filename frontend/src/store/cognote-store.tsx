@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { cognoteApi, streamChat, type BackendDocument, type BackendMessage, type User, type Workspace } from "@/lib/api";
@@ -9,6 +9,10 @@ interface Store {
   user: User | null;
   workspaces: Workspace[];
   activeWorkspace: Workspace | null;
+  selectWorkspace: (workspace: Workspace | null) => Promise<void>;
+  createWorkspace: (name: string) => Promise<void>;
+  renameWorkspace: (id: string, name: string) => Promise<void>;
+  deleteWorkspace: (id: string) => Promise<void>;
   chats: Chat[];
   documents: StudyDocument[];
   saved: SavedNote[];
@@ -81,31 +85,77 @@ export function CogNoteProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(Boolean(localStorage.getItem("cognote_token")));
   const chatsRef = useRef(chats); chatsRef.current = chats;
   const stopRef = useRef<AbortController | null>(null);
+  const workspaceVersion = useRef(0);
 
-  const refreshWorkspace = useCallback(async (workspace: Workspace) => {
+  // Clear scoped state immediately and ignore responses from superseded loads.
+  const selectWorkspace = useCallback(async (workspace: Workspace | null) => {
+    const version = ++workspaceVersion.current;
+    stopRef.current?.abort();
+    setStreaming(null);
+    setActiveWorkspace(null);
+    setActiveDocId(null);
+    setDocuments([]);
+    setChats([]);
+    if (!workspace) return;
     const [docs, conversations] = await Promise.all([cognoteApi.documents(workspace.id), cognoteApi.conversations(workspace.id)]);
     const hydrated = await Promise.all(conversations.map(async (conversation) => ({ conversation, messages: await cognoteApi.messages(conversation.id) })));
+    if (version !== workspaceVersion.current) return;
     setDocuments(docs.map(mapDocument));
     setChats(hydrated.map(({ conversation, messages }) => ({ id: conversation.id, backendId: conversation.id, title: conversation.title, subject: workspace.name, createdAt: new Date(conversation.created_at).getTime(), updatedAt: new Date(conversation.updated_at).getTime(), documentId: null, messages: messages.map(mapMessage) })));
+    setActiveWorkspace(workspace);
   }, []);
+
+  async function createWorkspace(name: string) {
+    const version = workspaceVersion.current;
+    const created = await cognoteApi.createWorkspace({ name });
+    if (version !== workspaceVersion.current) return;
+    setWorkspaces((items) => [created, ...items]);
+    await selectWorkspace(created).catch((error: Error) => toast.error(error.message));
+  }
+
+  async function renameWorkspace(id: string, name: string) {
+    const version = workspaceVersion.current;
+    const updated = await cognoteApi.updateWorkspace(id, { name });
+    if (version !== workspaceVersion.current) return;
+    setWorkspaces((items) => items.map((item) => item.id === id ? updated : item));
+    setActiveWorkspace((current) => current?.id === id ? updated : current);
+    setChats((items) => items.map((chat) => ({ ...chat, subject: updated.name })));
+  }
+
+  async function deleteWorkspace(id: string) {
+    const version = workspaceVersion.current;
+    await cognoteApi.deleteWorkspace(id);
+    if (version !== workspaceVersion.current) return;
+    const remaining = workspaces.filter((item) => item.id !== id);
+    setWorkspaces(remaining);
+    await selectWorkspace(remaining[0] ?? null).catch((error: Error) => toast.error(error.message));
+  }
 
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer) }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); localStorage.setItem("cognote-theme", theme) }, [theme]);
   useEffect(() => {
     if (!user) { setAuthLoading(false); return }
+    let cancelled = false;
+    setAuthLoading(true);
     void cognoteApi.workspaces().then(async (items) => {
+      if (cancelled) return;
       // Give new accounts a usable study workspace so upload and chat work immediately.
       const available = items.length ? items : [await cognoteApi.createWorkspace({ name: "My Study Space", description: "Your Cognote knowledge base" })]
+      if (cancelled) return;
       setWorkspaces(available)
       const next = available[0]
-      setActiveWorkspace(next)
-      await refreshWorkspace(next)
-    }).catch((error: Error) => toast.error(error.message)).finally(() => setAuthLoading(false))
-  }, [user, refreshWorkspace]);
+      await selectWorkspace(next)
+    }).catch((error: Error) => {
+      if (!cancelled) toast.error(error.message);
+    }).finally(() => {
+      if (!cancelled) setAuthLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [user, selectWorkspace]);
   useEffect(() => { localStorage.setItem("cognote_saved", JSON.stringify(saved)) }, [saved]);
 
   const authenticate = useCallback((nextUser: User, accessToken: string) => { localStorage.setItem("cognote_token", accessToken); localStorage.setItem("cognote_user", JSON.stringify(nextUser)); setUser(nextUser) }, []);
-  const logout = useCallback(() => { stopRef.current?.abort(); localStorage.removeItem("cognote_token"); localStorage.removeItem("cognote_user"); setUser(null); setWorkspaces([]); setChats([]); setDocuments([]); setActiveWorkspace(null) }, []);
+  const logout = useCallback(() => { workspaceVersion.current++; stopRef.current?.abort(); setStreaming(null); setActiveDocId(null); localStorage.removeItem("cognote_token"); localStorage.removeItem("cognote_user"); setUser(null); setWorkspaces([]); setChats([]); setDocuments([]); setActiveWorkspace(null) }, []);
   const patchMessage = useCallback((chatId: string, messageId: string, patch: Partial<Message>) => setChats((items) => items.map((chat) => chat.id === chatId ? { ...chat, messages: chat.messages.map((message) => message.id === messageId ? { ...message, ...patch } : message) } : chat)), []);
 
   const sendMessage = useCallback((chatId: string | null, text: string) => {
@@ -115,6 +165,7 @@ export function CogNoteProvider({ children }: { children: ReactNode }) {
     setChats((items) => existing ? items.map((chat) => chat.id === localId ? { ...chat, updatedAt: at, messages: [...chat.messages, userMessage, reply] } : chat) : [{ id: localId, backendId: undefined, title: text.slice(0, 80), subject: activeWorkspace.name, createdAt: at, updatedAt: at, documentId: activeDocId, messages: [userMessage, reply] }, ...items]);
     const controller = new AbortController(); stopRef.current = controller; setStreaming({ chatId: localId, messageId: reply.id });
     void streamChat(activeWorkspace.id, { question: text, conversation_id: existing?.backendId || existing?.id || null, mode: "default" }, (event) => {
+      if (controller.signal.aborted) return;
       if (event.type === "meta") { const backendId = String(event.conversation_id); setChats((items) => items.map((chat) => chat.id === localId ? { ...chat, backendId } : chat)) }
       if (event.type === "token") patchMessage(localId, reply.id, { content: `${chatsRef.current.find((chat) => chat.id === localId)?.messages.find((message) => message.id === reply.id)?.content || ""}${String(event.text || "")}`, status: "streaming" });
       if (event.type === "done") { patchMessage(localId, reply.id, { status: "done", sources: (event.sources as Message["sources"]) || [] }); setStreaming(null); stopRef.current = null }
@@ -128,10 +179,10 @@ export function CogNoteProvider({ children }: { children: ReactNode }) {
   const renameChat = useCallback((chatId: string, title: string) => { setChats((items) => items.map((chat) => chat.id === chatId ? { ...chat, title } : chat)) }, []);
   const deleteChat = useCallback((chatId: string) => { const chat = chatsRef.current.find((item) => item.id === chatId); if (chat?.backendId) void cognoteApi.deleteConversation(chat.backendId); setChats((items) => items.filter((item) => item.id !== chatId)); toast("Conversation deleted") }, []);
   const setFeedback = useCallback((_chatId: string, _messageId: string, _feedback: Feedback) => toast("Feedback noted"), []);
-  const uploadDocument = useCallback((file: File) => { if (!activeWorkspace) return; void cognoteApi.uploadDocument(activeWorkspace.id, file).then((document) => { setDocuments((items) => [mapDocument(document), ...items]); setActiveDocId(document.id); toast.success(`${file.name} uploaded`) }).catch((error: Error) => toast.error(error.message)) }, [activeWorkspace]);
+  const uploadDocument = useCallback((file: File) => { if (!activeWorkspace) return; const version = workspaceVersion.current; void cognoteApi.uploadDocument(activeWorkspace.id, file).then((document) => { if (version !== workspaceVersion.current) return; setDocuments((items) => [mapDocument(document), ...items]); setActiveDocId(document.id); toast.success(`${file.name} uploaded`) }).catch((error: Error) => toast.error(error.message)) }, [activeWorkspace]);
   const deleteDocument = useCallback((id: string) => { void cognoteApi.deleteDocument(id).then(() => { setDocuments((items) => items.filter((doc) => doc.id !== id)); if (activeDocId === id) setActiveDocId(null); toast("Document deleted") }).catch((error: Error) => toast.error(error.message)) }, [activeDocId]);
   const saveNote = useCallback((chat: Chat, message: Message) => { const note = { id: newId(), title: chat.title, subject: chat.subject, content: message.content, savedAt: Date.now(), source: chat.title }; setSaved((items) => [note, ...items]); toast.success("Saved to your notes") }, []);
-  const value = useMemo<Store>(() => ({ now, user, workspaces, activeWorkspace, chats, documents, saved, folders, activeDocument: documents.find((doc) => doc.id === activeDocId) || null, streamingChatId: streaming?.chatId || null, theme, sidebarOpen, mobileSidebarOpen, authLoading, authenticate, logout, sendMessage, regenerate, stopStreaming, renameChat, deleteChat, setFeedback, uploadDocument, deleteDocument, setActiveDocument: setActiveDocId, saveNote, isSaved: (id) => saved.some((note) => note.id === id), deleteSaved: (id) => setSaved((items) => items.filter((note) => note.id !== id)), moveSaved: (id, subject) => setSaved((items) => items.map((note) => note.id === id ? { ...note, subject } : note)), addFolder: (name) => setFolders((items) => items.includes(name) ? items : [...items, name]), setTheme: setThemeState, setSidebarOpen, setMobileSidebarOpen }), [now, user, workspaces, activeWorkspace, chats, documents, saved, folders, activeDocId, streaming, theme, sidebarOpen, mobileSidebarOpen, authLoading, authenticate, logout, sendMessage, regenerate, stopStreaming, renameChat, deleteChat, setFeedback, uploadDocument, deleteDocument, saveNote]);
+  const value: Store = { now, user, workspaces, activeWorkspace, selectWorkspace, createWorkspace, renameWorkspace, deleteWorkspace, chats, documents, saved, folders, activeDocument: documents.find((doc) => doc.id === activeDocId) || null, streamingChatId: streaming?.chatId || null, theme, sidebarOpen, mobileSidebarOpen, authLoading, authenticate, logout, sendMessage, regenerate, stopStreaming, renameChat, deleteChat, setFeedback, uploadDocument, deleteDocument, setActiveDocument: setActiveDocId, saveNote, isSaved: (id) => saved.some((note) => note.id === id), deleteSaved: (id) => setSaved((items) => items.filter((note) => note.id !== id)), moveSaved: (id, subject) => setSaved((items) => items.map((note) => note.id === id ? { ...note, subject } : note)), addFolder: (name) => setFolders((items) => items.includes(name) ? items : [...items, name]), setTheme: setThemeState, setSidebarOpen, setMobileSidebarOpen };
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

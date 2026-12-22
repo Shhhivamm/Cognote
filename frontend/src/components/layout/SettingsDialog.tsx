@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { changeThemeFromPoint } from "@/lib/theme-transition";
 import { useCogNote } from "@/store/cognote-store";
 
 const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -41,7 +42,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   type="button"
                   role="radio"
                   aria-checked={theme === option.value}
-                  onClick={() => setTheme(option.value)}
+                  onClick={(event) => changeThemeFromPoint(option.value, event, setTheme)}
                   className={cn(
                     "relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors",
                     theme === option.value ? "text-foreground" : "text-muted-foreground",

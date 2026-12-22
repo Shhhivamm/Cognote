@@ -30,9 +30,11 @@ import {
 import { groupChats } from "@/lib/format";
 import type { Chat } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { changeThemeFromPoint } from "@/lib/theme-transition";
 import { useCogNote } from "@/store/cognote-store";
 
 import { SettingsDialog } from "./SettingsDialog";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 const NAV: { to: "/" | "/notes" | "/saved" | "/history"; label: string; icon: LucideIcon }[] = [
   { to: "/", label: "Chats", icon: MessageSquare },
@@ -152,6 +154,7 @@ export function Sidebar({ onCollapse, onNavigate }: { onCollapse: () => void; on
       </div>
 
       <div className="shrink-0 space-y-2 px-3">
+        <WorkspaceSwitcher onNavigate={onNavigate} />
         <Link
           to="/"
           onClick={onNavigate}
@@ -243,7 +246,11 @@ export function Sidebar({ onCollapse, onNavigate }: { onCollapse: () => void; on
               <Settings className="size-4" /> Settings
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            <DropdownMenuItem
+              onSelect={(event) =>
+                changeThemeFromPoint(theme === "dark" ? "light" : "dark", event, setTheme)
+              }
+            >
               {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
               {theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             </DropdownMenuItem>

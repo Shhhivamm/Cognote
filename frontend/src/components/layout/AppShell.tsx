@@ -9,6 +9,7 @@ import { IconButton } from "@/components/common/IconButton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCogNote } from "@/store/cognote-store";
+import { changeThemeFromPoint } from "@/lib/theme-transition";
 
 import { Sidebar } from "./Sidebar";
 
@@ -130,7 +131,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
               <IconButton
                 label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                onClick={(event) =>
+                  changeThemeFromPoint(theme === "dark" ? "light" : "dark", event, setTheme)
+                }
               >
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.span

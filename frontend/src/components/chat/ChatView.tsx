@@ -50,7 +50,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
   const handleSend = (text: string) => {
     pinned.current = true;
     const id = sendMessage(chatId, text);
-    if (!chat) void navigate({ to: "/c/$chatId", params: { chatId: id } });
+    if (id && !chat) void navigate({ to: "/c/$chatId", params: { chatId: id } });
   };
 
   return (
